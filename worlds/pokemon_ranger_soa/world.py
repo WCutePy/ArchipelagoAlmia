@@ -215,12 +215,18 @@ class PokemonRSOA(World):
                 re_gen_slot_data: dict[str, Any] = self.multiworld.re_gen_passthrough[
                     self.game
                 ]
+                print("game", self.game)
+                print("re_gen_slot data", re_gen_slot_data)
                 # Populate options from slot data (for yaml-less tracking).
                 # This goes through all of your options and replaces their (default due to yaml-less) values
                 # with what was stored in slot data.
                 for f in fields(PokemonRSOAOptions):
                     opt: Option | None = getattr(self.options, f.name, None)
                     if opt is not None:
+                        key = re_gen_slot_data.get(f.name, None)
+                        if key is None:
+                            continue
+                        print(key, f.name)
                         setattr(
                             self.options, f.name, opt.from_any(re_gen_slot_data[f.name])
                         )
@@ -529,6 +535,7 @@ class PokemonRSOA(World):
 
     def fill_slot_data(self) -> Mapping[str, Any]:
         slot_data = self.options.as_dict(
+            "progression_balancing",
             "goals",
             "mission_clear_target",
             "quest_clear_target",
@@ -558,6 +565,7 @@ class PokemonRSOA(World):
             "partners",
             # "blacklist_random_mons",
             "optional_patches",
+            "auto_text_patch",
         )
 
         slot_data["field_move_stages"] = {

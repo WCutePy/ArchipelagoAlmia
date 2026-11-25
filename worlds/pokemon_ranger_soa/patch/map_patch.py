@@ -107,8 +107,6 @@ def patch_map(rom: Rom, map_name: str, data: Dict[int, Any]) -> None:
                         offset += 10
                         continue
                     entry = triggers.get(index, {})
-                    logging.warning(f"{map_name}, trigger {index}", entry)
-
                     if "x" in entry:
                         struct.pack_into("<H", layer_data, offset, entry["x"])
                     offset += 2
@@ -238,6 +236,7 @@ def patch(
     for file_name, file_data in prsoa_patch_instance.files.items():
         if not file_name.startswith("map/m"):
             continue
+        logging.warning(f"iterating over {file_name}")
         patch_file = prsoa_patch_instance.get_file(file_name)
         map_name = file_name[4:-4]
 
@@ -247,6 +246,7 @@ def patch(
         map_data = CompactMapData.from_bytes(patch_file)
         if map_data is None:
             continue
+        logging.warning(f"map data {map_data}")
 
         data = {0x04: map_data.objects, 0x08: map_data.npcs, 0x09: map_data.pokemon}
         add_map_base_patches(map_name, data, slot_data)

@@ -1,6 +1,7 @@
+import dataclasses
 import struct
 from collections import defaultdict
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from orjson import orjson
 
@@ -104,6 +105,900 @@ def push_national(form_id: int) -> int:
     return data.form_id_to_species[form_id].national_id << 16 | 0x10
 
 
+@dataclasses.dataclass
+class ScriptMods:
+    CHAPTER_PATCHES: defaultdict[Any, list]
+    QUEST_PATCHES: defaultdict[Any, list]
+    FIELD_MAP_PATCHES: defaultdict[Any, list]
+    AREA_PATCHES: defaultdict[Any, list]
+    EVENTRECT_PATCHES: defaultdict[Any, list]
+    EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
+
+
+def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
+    try:
+        script_mons = orjson.loads(
+            prsoa_patch_instance.get_file("modified_script_mons.json")
+        )
+    except:
+        script_mons = {}
+
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_002")
+    if m:
+        bidoof = m.npcs[4]["id"]
+        mods.CHAPTER_PATCHES["c007"] += [
+            #  PUSH 173		; @8307
+            (8307, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8362
+            (8362, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8425
+            (8425, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8480
+            (8480, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8543
+            (8543, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8609
+            (8609, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8611
+            (8611, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8690
+            (8690, bidoof << 16 | 0x10),
+            #  PUSH 173		; @8692
+            (8692, bidoof << 16 | 0x10),
+        ]
+
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_011")
+    if m:
+        mods.CHAPTER_PATCHES["c009"] += [
+            (i, 0x0) for i in range(4394, 4423 + 1) if i not in [4400, 4401]
+        ]
+        # this patch messes up a couple textboxes NO clue why. Anywayssss
+        # randomizing them is worth it :) TODO figure out why this crashes
+        mods.CHAPTER_PATCHES["c009"] += [
+            #  PUSH 46		; @4550
+            (4550, m.pokemon[0] << 16 | 0x10),
+            #  PUSH 46		; @4552
+            (4552, m.pokemon[1] << 16 | 0x10),
+            #  PUSH 46		; @4554
+            (4554, m.pokemon[2] << 16 | 0x10),
+            #  PUSH 46		; @4556
+            (4556, m.pokemon[3] << 16 | 0x10),
+        ]
+
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_001")
+    if m:
+        mods.CHAPTER_PATCHES["c018"] += [
+            #  PUSH 129		; @3476
+            (3476, m.npcs[4]["id"] << 16 | 0x10)
+        ]
+        mods.CHAPTER_PATCHES["c013"] += [
+            # PUSH 310		; @13305
+            (13305, m.npcs[2]["id"] << 16 | 0x10)
+        ]
+
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m006_001")
+    if m:
+        mods.CHAPTER_PATCHES["c023"] += [
+            # PUSH 20		; @2262
+            (2262, m.pokemon[5] << 16 | 0x10)
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m004_001")
+    if m:
+        mods.QUEST_PATCHES["q001"] += [
+            # PUSH 113		; @369
+            (369, m.npcs[15]["id"] << 16 | 0x10)
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m009_002")
+    if m:
+        mods.CHAPTER_PATCHES["c026"] += [
+            # PUSH 180		; @2353
+            (2353, m.npcs[12]["id"] << 16 | 0x10),
+            # PUSH 180		; @2355
+            (2355, m.npcs[13]["id"] << 16 | 0x10),
+            # PUSH 180		; @2357
+            (2357, m.npcs[14]["id"] << 16 | 0x10),
+            # PUSH 180		; @2359
+            (2359, m.npcs[15]["id"] << 16 | 0x10),
+        ]
+        mods.QUEST_PATCHES["q035"] += [
+            #  PUSH 4		; @431
+            (431, m.npcs[10]["id"] << 16 | 0x10)
+        ]
+
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m010_003")
+    if m:
+        mods.CHAPTER_PATCHES["c028"] += [
+            # 	PUSH 8		; @6352
+            (6352, m.npcs[19]["id"] << 16 | 0x10),
+            # PUSH 8		; @6354
+            (6354, m.npcs[20]["id"] << 16 | 0x10),
+            # PUSH 8		; @6356
+            (6356, m.npcs[21]["id"] << 16 | 0x10),
+            # PUSH 8		; @6358
+            (6358, m.npcs[22]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_005")
+    if m:
+        mods.CHAPTER_PATCHES["c036"] += [
+            # PUSH 222		; @5656
+            (5656, m.npcs[18]["id"] << 16 | 0x10),
+            # PUSH 222		; @5658
+            (5658, m.npcs[19]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_003")
+    if m:
+        mods.CHAPTER_PATCHES["c038"] += [
+            #  PUSH 101		; @4177
+            (4177, m.npcs[4]["id"] << 16 | 0x10),
+            # PUSH 100		; @4179
+            (4179, m.npcs[3]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_004")
+    if m:
+        mods.CHAPTER_PATCHES["c038"] += [
+            #  PUSH 57		; @4622
+            (4622, m.npcs[3]["id"] << 16 | 0x10),
+            # 	PUSH 140		; @6137
+            (6137, m.npcs[4]["id"] << 16 | 0x10),
+            # 	PUSH 140		; @6139
+            (6139, m.npcs[5]["id"] << 16 | 0x10),
+            # 	PUSH 140		; @6141
+            (6141, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_002")
+    if m:
+        mods.CHAPTER_PATCHES["c038"] += [
+            # PUSH 23		; @8612
+            (8612, m.npcs[12]["id"] << 16 | 0x10),
+            # PUSH 7		; @8614
+            (8614, m.npcs[13]["id"] << 16 | 0x10),
+            # PUSH 7		; @8616
+            (8616, m.npcs[14]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_001")
+    if m:
+        mods.CHAPTER_PATCHES["c039"] += [
+            # PUSH 32		; @1782
+            (1782, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 32		; @1784
+            (1784, m.npcs[3]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_007")
+    if m:
+        mods.CHAPTER_PATCHES["c039"] += [
+            # PUSH 82		; @4786
+            (4786, m.npcs[1]["id"] << 16 | 0x10),
+            # PUSH 82		; @4788
+            (4788, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 82		; @4790
+            (4790, m.npcs[3]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_003")
+    if m:
+        mods.CHAPTER_PATCHES["c039"] += [
+            # PUSH 101		; @7018
+            (7018, m.npcs[7]["id"] << 16 | 0x10),
+            # PUSH 101		; @7018
+            (7020, m.npcs[8]["id"] << 16 | 0x10),
+            # PUSH 101		; @7018
+            (7022, m.npcs[9]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_008")
+    if m:
+        mods.CHAPTER_PATCHES["c039"] += [
+            # PUSH 55		; @8455
+            (8455, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 55		; @8455
+            (8457, m.npcs[3]["id"] << 16 | 0x10),
+            # PUSH 205		; @10021
+            (10021, m.npcs[6]["id"] << 16 | 0x10),
+            # PUSH 205		; @10023
+            (10023, m.npcs[7]["id"] << 16 | 0x10),
+            # PUSH 205		; @10025
+            (10025, m.npcs[8]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m022_001")
+    if m:
+        mods.CHAPTER_PATCHES["c043"] += [
+            # PUSH 91		; @4623
+            (4623, m.npcs[8]["id"] << 16 | 0x10),
+            # PUSH 91		; @4623
+            (4625, m.npcs[9]["id"] << 16 | 0x10),
+            # PUSH 91		; @4623
+            (4627, m.npcs[10]["id"] << 16 | 0x10),
+            # PUSH 53		; @5306
+            (5306, m.npcs[11]["id"] << 16 | 0x10),
+            # PUSH 53		; @5306
+            (5308, m.npcs[12]["id"] << 16 | 0x10),
+            # PUSH 53		; @5306
+            (5310, m.npcs[13]["id"] << 16 | 0x10),
+            # PUSH 91		; @5930
+            (5930, m.npcs[8]["id"] << 16 | 0x10),
+            # PUSH 91		; @5932
+            (5932, m.npcs[9]["id"] << 16 | 0x10),
+            # PUSH 53		; @5934
+            (5934, m.npcs[11]["id"] << 16 | 0x10),
+            # PUSH 53		; @5936
+            (5936, m.npcs[12]["id"] << 16 | 0x10),
+        ]
+        mods.QUEST_PATCHES["q037"] += [
+            # PUSH 7		; @602
+            (602, m.npcs[5]["id"] << 16 | 0x10),
+            # PUSH 7		; @606
+            (606, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m024_004")
+    if m:
+        mods.CHAPTER_PATCHES["c046"] += [
+            # PUSH 21		; @1279
+            (1279, m.npcs[1]["id"] << 16 | 0x10),
+            # PUSH 21		; @1279
+            (1281, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 21		; @1279
+            (1283, m.npcs[3]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m026_001")
+    if m:
+        mods.CHAPTER_PATCHES["c046"] += [
+            # PUSH 109		; @2081
+            (2081, m.npcs[9]["id"] << 16 | 0x10),
+        ]
+        mods.QUEST_PATCHES["q045"] += [
+            # PUSH 109		; @480
+            (480, m.npcs[11]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m028_001")
+    if m:
+        mods.CHAPTER_PATCHES["c048"] += [
+            # PUSH 108		; @2813
+            (2813, m.npcs[3]["id"] << 16 | 0x10),
+            (2815, m.npcs[4]["id"] << 16 | 0x10),
+            (2817, m.npcs[5]["id"] << 16 | 0x10),
+            (2819, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m028_020")
+    if m:
+        mods.CHAPTER_PATCHES["c048"] += [
+            # 	PUSH 119		; @3841
+            (3841 + i * 2, m.npcs[4 + i]["id"] << 16 | 0x10)
+            for i in range(8)
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_014")
+    if m:
+        mods.CHAPTER_PATCHES["c051"] += [
+            # 	PUSH 212		; @3321
+            (3321 + i * 2, m.npcs[2 + i]["id"] << 16 | 0x10)
+            for i in range(5)
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_006")
+    if m:
+        mods.CHAPTER_PATCHES["c051"] += [
+            *[
+                # 	PUSH 159		; @4046
+                (4046 + i * 2, m.npcs[2 + i]["id"] << 16 | 0x10)
+                for i in range(4)
+            ],
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_011")
+    if m:
+        mods.CHAPTER_PATCHES["c051"] += [
+            # 	PUSH 165		; @5027
+            (5027 + i * 2, m.npcs[6 + i]["id"] << 16 | 0x10)
+            for i in range(2)
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_001")
+    if m:
+        mods.CHAPTER_PATCHES["c053"] += [
+            # PUSH 59		; @3209
+            (3209, m.npcs[4]["id"] << 16 | 0x10),
+            (3211, m.npcs[5]["id"] << 16 | 0x10),
+            (3213, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_002")
+    if m:
+        mods.CHAPTER_PATCHES["c053"] += [
+            # PUSH 223		; @1579
+            (1579, m.npcs[1]["id"] << 16 | 0x10),
+            (1581, m.npcs[2]["id"] << 16 | 0x10),
+            (1583, m.npcs[3]["id"] << 16 | 0x10),
+            (1585, m.npcs[4]["id"] << 16 | 0x10),
+            # PUSH 61		; @3621
+            (3621, m.npcs[6]["id"] << 16 | 0x10),
+            (3623, m.npcs[7]["id"] << 16 | 0x10),
+            (3625, m.npcs[8]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_003")
+    if m:
+        mods.CHAPTER_PATCHES["c053"] += [
+            # PUSH 157		; @2123
+            (2123, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 61		; @3621
+            (2125, m.npcs[3]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_008")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 135		; @12745
+            (
+                12782,
+                data.form_id_to_species[m.npcs[1]["id"]].national_id << 16 | 0x10,
+            ),
+            # PUSH 71		; @12782
+            (12782, m.npcs[1]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_009")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 331		; @13059
+            (13059, push_national(m.npcs[1]["id"])),
+            # PUSH 143		; @13109
+            (13109, m.npcs[1]["id"] << 16 | 0x10),
+            (13111, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_016")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # 	PUSH 129		; @5720
+            (5720, m.npcs[7]["id"] << 16 | 0x10),
+            *[(5722 + i * 2, m.npcs[12 + i]["id"] << 16 | 0x10) for i in range(7)],
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_013")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 34		; @14568
+            (14568, m.npcs[1]["id"] << 16 | 0x10),
+            (14570, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_012")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 430		; @14066
+            (14066, push_national(m.npcs[3]["id"])),
+            # PUSH 198		; @14091
+            (14091, push_national(m.npcs[2]["id"])),
+            # PUSH 201		; @14113
+            (14113, m.npcs[3]["id"] << 16 | 0x10),
+            (14115, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_015")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 122		; @4059
+            (4059, push_national(m.npcs[5]["id"])),
+            # PUSH 62		; @4109
+            (4109, m.npcs[5]["id"] << 16 | 0x10),
+            (4111, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_018")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 185		; @13567
+            (13567, m.npcs[1]["id"] << 16 | 0x10),
+            (13569, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_019")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 435		; @14967
+            (14967, push_national(m.npcs[1]["id"])),
+            # PUSH 206		; @14995
+            (14995, m.npcs[1]["id"] << 16 | 0x10),
+            (14997, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_020")
+    if m:
+        mods.CHAPTER_PATCHES["c054"] += [
+            # PUSH 33		; @15460
+            (15460, m.npcs[1]["id"] << 16 | 0x10),
+            (15462, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m036_009")
+    if m:
+        mods.QUEST_PATCHES["q027"] += [
+            # PUSH 344		; @585
+            (585, push_national(m.npcs[1]["id"])),
+            # PUSH 146		; @614
+            (614, m.npcs[1]["id"] << 16 | 0x10),
+            (616, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m017_007")
+    if m:
+        mods.CHAPTER_PATCHES["c059"] += [
+            *[
+                (i, push_national(m.npcs[12]["id"]))
+                for i in [
+                    4479,
+                    4482,
+                    4758,
+                    4761,
+                    4792,
+                    4795,
+                    4829,
+                    4860,
+                    4863,
+                    4998,
+                    5001,
+                ]
+            ],
+            # 	PUSH 173		; @5088
+            *[(5088 + i * 2, m.npcs[12 + i]["id"] << 16 | 0x10) for i in range(8)],
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_001")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 110		; @2418
+            (2418, push_national(m.npcs[8]["id"])),
+            # PUSH 435		; @2423
+            (2423, push_national(m.npcs[9]["id"])),
+            # PUSH 54		; @2484
+            (2484, m.npcs[8]["id"] << 16 | 0x10),
+            (2486, m.npcs[9]["id"] << 16 | 0x10),
+            # PUSH 275		; @2795
+            (2795, push_national(m.npcs[7]["id"])),
+            # PUSH 121		; @2839
+            (2839, m.npcs[7]["id"] << 16 | 0x10),
+        ]
+        if script_mons.get("NUZLEAF_2_1", False):
+            mods.CHAPTER_PATCHES["c061"] += [
+                (2841, script_mons["NUZLEAF_2_1"] << 16 | 0x10),
+                (2843, script_mons["NUZLEAF_2_2"] << 16 | 0x10),
+            ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_002")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 26		; @5352
+            (5352, m.npcs[2]["id"] << 16 | 0x10),
+            # PUSH 52		; @5355
+            (5355, m.npcs[3]["id"] << 16 | 0x10),
+            # PUSH 45		; @5358
+            (5358, m.npcs[4]["id"] << 16 | 0x10),
+            # PUSH 356		; @6029
+            (6029, push_national(m.npcs[1]["id"])),
+            # PUSH 150		; @6050
+            (6050, m.npcs[1]["id"] << 16 | 0x10),
+            # PUSH 150		; @6050
+            (6052, m.npcs[1]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_019")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 444		; @6497
+            (6497, push_national(m.npcs[4]["id"])),
+            # PUSH 214		; @6525
+            (6525, m.npcs[4]["id"] << 16 | 0x10),
+            (6527, m.npcs[4]["id"] << 16 | 0x10),
+            (6529, m.npcs[4]["id"] << 16 | 0x10),
+            #
+            # PUSH 94		; @7026
+            (7026, push_national(m.npcs[5]["id"])),
+            (7028, push_national(m.npcs[6]["id"])),
+            # PUSH 48		; @7083
+            (7083, m.npcs[5]["id"] << 16 | 0x10),
+            (7085, m.npcs[6]["id"] << 16 | 0x10),
+            #
+            # PUSH 473		; @7634
+            (7634, push_national(m.npcs[7]["id"])),
+            # PUSH 420		; @7662
+            (7662, m.npcs[7]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_006")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 196		; @9762
+            (9762, push_national(m.npcs[1]["id"])),
+            # PUSH 89		; @9783
+            (9783, m.npcs[1]["id"] << 16 | 0x10),
+        ]
+        if script_mons.get("UMBREON", False):
+            mods.CHAPTER_PATCHES["c061"] += [
+                (9785, script_mons["UMBREON"] << 16 | 0x10),
+            ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_009")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 437		; @10273
+            (10273, push_national(m.npcs[2]["id"])),
+            # PUSH 208		; @10303
+            (10303, m.npcs[2]["id"] << 16 | 0x10),
+        ]
+        if script_mons.get("BRONZONG", False):
+            mods.CHAPTER_PATCHES["c061"] += [
+                (10305, script_mons["BRONZONG"] << 16 | 0x10),
+            ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_003")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 257		; @11892
+            (11892, push_national(m.npcs[6]["id"])),
+            # PUSH 118		; @11920
+            (11920, m.npcs[6]["id"] << 16 | 0x10),
+            (11922, m.npcs[6]["id"] << 16 | 0x10),
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_012")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 167		; @13127
+            (13127, push_national(m.npcs[8]["id"])),
+            (13132, push_national(m.npcs[9]["id"])),
+            (13137, push_national(m.npcs[10]["id"])),
+            # 	PUSH 76		; @13170
+            *[(13170 + i * 2, m.npcs[8]["id"] << 16 | 0x10) for i in range(5)],
+            # PUSH 451		; @17672
+            (17672, push_national(m.npcs[11]["id"])),
+            (17677, push_national(m.npcs[12]["id"])),
+            (17682, push_national(m.npcs[13]["id"])),
+            # 	PUSH 219		; @17705
+            *[(17705 + i * 2, m.npcs[11 + i]["id"] << 16 | 0x10) for i in range(3)],
+            # PUSH 436		; @18139
+            (18139, push_national(m.npcs[14]["id"])),
+            (18144, push_national(m.npcs[15]["id"])),
+            (18149, push_national(m.npcs[16]["id"])),
+            # 	PUSH 207		; @18184
+            *[(18184 + i * 2, m.npcs[14 + i]["id"] << 16 | 0x10) for i in range(3)],
+            # PUSH 182		; @19320
+            (19320, push_national(m.npcs[17]["id"])),
+            (19325, push_national(m.npcs[18]["id"])),
+            (19330, push_national(m.npcs[19]["id"])),
+            # 	PUSH 85		; @19357
+            *[(19357 + i * 2, m.npcs[17 + i]["id"] << 16 | 0x10) for i in range(3)],
+            # PUSH 332		; @19836
+            (19836, push_national(m.npcs[20]["id"])),
+            (19841, push_national(m.npcs[21]["id"])),
+            (19846, push_national(m.npcs[22]["id"])),
+            # PUSH 144		; @19877
+            *[(19877 + i * 2, m.npcs[20 + i]["id"] << 16 | 0x10) for i in range(3)],
+            # PUSH 136		; @20370
+            (20370, push_national(m.npcs[20]["id"])),
+            (20375, push_national(m.npcs[21]["id"])),
+            (20380, push_national(m.npcs[22]["id"])),
+            # PUSH 72		; @20409
+            *[(20409 + i * 2, m.npcs[23 + i]["id"] << 16 | 0x10) for i in range(3)],
+        ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_016")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 65		; @16221
+            (16221, push_national(m.npcs[1]["id"])),
+            # PUSH 30		; @16256
+            (16256, m.npcs[1]["id"] << 16 | 0x10),
+        ]
+        if script_mons.get("SCEPTILE", False):
+            mods.CHAPTER_PATCHES["c061"] += [
+                (16258, script_mons["SCEPTILE"] << 16 | 0x10),
+                (16260, script_mons["LUXRAY"] << 16 | 0x10),
+            ]
+    m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_018")
+    if m:
+        mods.CHAPTER_PATCHES["c061"] += [
+            # PUSH 282		; @22689
+            (22689, push_national(m.npcs[7]["id"])),
+            (22694, push_national(m.npcs[6]["id"])),
+            # PUSH 98		; @22732
+            (22732, m.npcs[6]["id"] << 16 | 0x10),
+            (22734, m.npcs[7]["id"] << 16 | 0x10),
+        ]
+
+
+def patch_staraptor(mods: ScriptMods):
+    m003_st = [
+        2,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15,  # 18,?? not same spot likely
+        21,
+        23,
+        24,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        33,
+        # 35, not same
+        36,
+        38,
+        39,
+        41,
+        43,
+    ]
+    for chapter in m003_st:
+        chapter = f"c{chapter:03}"
+        mods.CHAPTER_PATCHES[chapter] += [
+            # m003
+            # PUSH 43		; @254  -> PUSH 0
+            (254, 0x00_00_00_10),
+            # m007
+            # PUSH 43		; @278  -> PUSH 0
+            (278, 0x00_00_00_10),
+            # m009
+            # PUSH 43		; @350  -> PUSH 0
+            (350, 0x00_00_00_10),
+            # m014
+            # PUSH 43		; @410  -> PUSH 0
+            (410, 0x00_00_00_10),
+            # m017
+            # PUSH 43		; @551  -> PUSH 0
+            (551, 0x00_00_00_10),
+            # m018
+            # PUSH 43		; @563  -> PUSH 0
+            (563, 0x00_00_00_10),
+        ]
+
+
+def patch_random_partner(mods: ScriptMods, partners: list[int]):
+    starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
+
+    mods.CHAPTER_PATCHES["c013"] += [
+        # 	PUSH 396		; @4460
+        # 	PUSH 170		; @4461
+        (4460, starly.national_id << 16 | 0x10),
+        (4461, 311 << 16 | 0x10),
+        # 	PUSH 396		; @8463
+        # 	PUSH 170		; @8464
+        (8463, starly.national_id << 16 | 0x10),
+        (8464, 311 << 16 | 0x10),
+        # PUSH 170		; @8557
+        (8557, 311 << 16 | 0x10),
+        # 	PUSH 396		; @10605
+        # 	PUSH 170		; @10606
+        (10605, starly.national_id << 16 | 0x10),
+        (10606, 311 << 16 | 0x10),
+        #  PUSH 396
+        *list_of_same_patches(
+            starly.national_id << 16 | 0x10,
+            [
+                4228,
+                4464,
+                8467,
+                8546,
+                9679,
+                9731,
+                10609,
+                11485,
+                12022,
+            ],
+        ),
+        #
+        # PUSH 188
+        *list_of_same_patches(
+            312 << 16 | 0x10,
+            [4495, 8486, 8615, 10634],
+        ),
+        #  PUSH 417
+        *list_of_same_patches(
+            pach.national_id << 16 | 0x10,
+            [
+                4179,
+                4494,
+                4498,
+                8485,
+                8489,
+                8604,
+                9622,
+                9726,
+                10633,
+                10637,
+                11505,
+                12041,
+            ],
+        ),
+        #
+        # PUSH 215
+        *list_of_same_patches(
+            313 << 16 | 0x10,
+            [4529, 8508, 8673, 10662],
+        ),
+        #  PUSH 446
+        *list_of_same_patches(
+            pach.national_id << 16 | 0x10,
+            [
+                4203,
+                4528,
+                4532,
+                8507,
+                8511,
+                8662,
+                9627,
+                9674,
+                10661,
+                10665,
+                11525,
+                12060,
+            ],
+        ),
+    ]
+
+    kricketot = 314
+    mods.CHAPTER_PATCHES["c029"] += [
+        # PUSH 175		; @3670
+        (3670, kricketot << 16 | 0x10),  # kricketot
+    ]
+    # will need to patch a lot of text
+
+    cranidos = 315
+    mods.QUEST_PATCHES["q035"] += [
+        # PUSH 182		; @429
+        (429, cranidos << 16 | 0x10),
+    ]
+
+    turtwig = 316
+    mods.QUEST_PATCHES["q046"] += [
+        # 	PUSH 161		; @457
+        (457, turtwig << 16 | 0x10)
+    ]
+
+    croagunk = 317
+    mods.CHAPTER_PATCHES["c036"] += [
+        # 	PUSH 220		; @2173
+        (2173, croagunk << 16 | 0x10)
+    ]
+
+    mime_jr = 318
+    mods.CHAPTER_PATCHES["c039"] += [
+        # PUSH 210		; @2298
+        (2298, mime_jr << 16 | 0x10)
+    ]
+
+    shieldon = 319
+    mods.QUEST_PATCHES["q036"] += [
+        # PUSH 183		; @359
+        (359, shieldon << 16 | 0x10),
+    ]
+
+    chimchar = 320
+    mods.QUEST_PATCHES["q037"] += [
+        # PUSH 164		; @604
+        (604, chimchar << 16 | 0x10)
+    ]
+
+    piplup = 321
+    mods.QUEST_PATCHES["q045"] += [
+        # PUSH 167		; @478
+        (478, piplup << 16 | 0x10)
+    ]
+
+    snover = 322
+    mods.QUEST_PATCHES["q039"] += [
+        # 	PUSH 226		; @671
+        (671, snover << 16 | 0x10)
+    ]
+
+    sneasel = 323
+    mods.QUEST_PATCHES["q038"] += [
+        # PUSH 99		; @536
+        (536, sneasel << 16 | 0x10)
+    ]
+
+    misdreavus = 323
+    mods.QUEST_PATCHES["q040"] += [
+        #  PUSH 92		; @799
+        (799, misdreavus << 16 | 0x10)
+    ]
+
+
+def patch_partner_as_item(mods: ScriptMods):
+    mods.CHAPTER_PATCHES["c029"] += [(4914, 0x0), (4915, 0x0)]
+
+    mods.CHAPTER_PATCHES["c036"] += [(2772, 0x0), (2773, 0x0)]
+    mods.CHAPTER_PATCHES["c051"] += [(8278, 0x0), (8279, 0x0)]
+
+    """Makes cranidos automatically leave"""
+    mods.QUEST_PATCHES["q035"] += [
+        #  SYSCALL 2, 173, 1		;orr_partner_pokemon @962
+        (961, 0x0),
+        (962, 0x0),
+        # PUSH 1		; @966 -> JMP loc_1177
+        (966, 0x00_D2_00_08),
+    ]
+
+    # TODO UNTESTED (nobody has time for that)
+    mods.QUEST_PATCHES["q046"] += [
+        (925, 0x0),
+        (926, 0x0),
+        # PUSH 1		; @930
+        (930, 0x00_D2_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q036"] += [
+        (839, 0x0),
+        (840, 0x0),
+        (841, 0x0),
+        # 	PUSH 1		; @845
+        (845, 0x00_CF_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q037"] += [
+        (1116, 0x0),
+        (1117, 0x0),
+        # PUSH 1		; @1121
+        (1121, 0x00_CE_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q045"] += [
+        (940, 0x0),
+        (941, 0x0),
+        # PUSH 1		; @987
+        (987, 0x00_D1_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q039"] += [
+        (1252, 0x0),
+        (1253, 0x0),
+        # 	PUSH 1		; @1257
+        (1257, 0x00_D1_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q038"] += [
+        (1044, 0x0),
+        (1045, 0x0),
+        (1046, 0x0),
+        # 	PUSH 1		; @1050
+        (1050, 0x00_D2_00_08),
+    ]
+
+    mods.QUEST_PATCHES["q040"] += [
+        (1444, 0x0),
+        (1445, 0x0),
+        #  PUSH 1		; @1449
+        (1449, 0x00_D2_00_08),
+    ]
+
+
+def patch_auto_advance_auto_close(rom, mods: ScriptMods, slot_data):
+    ...
+    if False:
+        return
+
+    """disable auto close and disable auto advance"""
+    """enable auto close and enable auto advance"""
+
+    mods.AREA_PATCHES[5] += [
+        (567, 0x0),
+        (568, 0x0),
+        (257, 0x0),
+        (258, 0x0),
+        (332, 0x0),
+        (333, 0x0),
+    ]
+
+    patches = [
+        ("c007", [3839, 3841, 3853, 5837, 5838, 5850]),
+        ("c028", [7177]),
+        ("c030", [2194]),
+        ("c043", [8974, 9414, 9426, 9438, 9450]),
+        ("c048", [6933, 6935, 6945]),
+        ("c053", [1270]),
+        ("c054", [7465, 7477, 7489, 7501]),
+        ("c055", [2435]),
+        ("c059", [2074]),
+        ("c061", [21732, 23059]),
+        ("c065", [1101, 1164, 1166, 1231, 4592]),
+        ("c066", [2576]),
+        (
+            "c069",
+            [4322, 4881, 5909, 5911, 5927, 5949, 6391, 6454, 6456, 6521, 9945, 11941],
+        ),
+    ]
+
+    for ch, nums in patches:
+        pa = []
+        for i in nums:
+            pa += [(i, 0x0), (i + 1, 0x0)]
+        mods.CHAPTER_PATCHES[ch] += pa
+
+    #  system	PUSH 60		; @1580
+    # 	SYSCALL 2, 32, 1		;set_auto_close_delay @1581
+
+    writes = [(1580, 0x0), (1581, 0x0)]
+    file_name = f"/data/Script/system/system.fsb"
+    patch_script_in_place_four_bytes(rom, file_name, writes)
+
+
 def patch(
     rom: Rom,
     world_package: str,
@@ -121,13 +1016,14 @@ def patch(
 
     code_patch(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
 
-    EVENTRECT_PATCHES = defaultdict(list)
-    AREA_PATCHES = defaultdict(list)
-    FIELD_MAP_PATCHES = defaultdict(list)
-    CHAPTER_PATCHES = defaultdict(list)
-    QUEST_PATCHES = defaultdict(list)
-
-    EDITED_MES = defaultdict(lambda: defaultdict(dict))
+    mods = ScriptMods(
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(lambda: defaultdict(dict)),
+    )
 
     """Skip school"""
     if "Skip School" in slot_data.get("optional_patches", []):
@@ -157,7 +1053,7 @@ def patch(
             starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
 
             """TODO verify accuracy whenever you change c020"""
-            CHAPTER_PATCHES["c020"] += [
+            mods.CHAPTER_PATCHES["c020"] += [
                 #  PUSH 417                ; @99
                 (99, pach.national_id << 16 | 0x10),
                 #  PUSH 396                ; @131
@@ -178,7 +1074,7 @@ def patch(
         json_to_mes(rom, mes, "chapter", "chapter020_mes_us")
 
     """to not have bidoof set in the broswer..."""
-    CHAPTER_PATCHES["c021"] += [
+    mods.CHAPTER_PATCHES["c021"] += [
         # PUSH 399		; @1106
         (1106, 0x0),
         # SYSCALL 2, 20, 1		;set_pokemon_caught @1107
@@ -186,7 +1082,7 @@ def patch(
     ]
 
     """School gate"""
-    EVENTRECT_PATCHES |= {
+    mods.EVENTRECT_PATCHES |= {
         # school gate top
         # PUSH 36		; @29 -> PUSH 14
         "EventRect001104": [
@@ -208,13 +1104,13 @@ def patch(
     even when events in m006_002 are performed later.
     This makes m006_002 optional.
     """
-    FIELD_MAP_PATCHES["m006_001"] += [
+    mods.FIELD_MAP_PATCHES["m006_001"] += [
         # IS_EQ 		; @254 -> IS_LE
         (254, 0x00_10_00_16)
     ]
 
     """mission 3 forest backtracking"""
-    EVENTRECT_PATCHES |= {
+    mods.EVENTRECT_PATCHES |= {
         # vientown -> school road, EventRect004101
         # 	JZ loc_35		; @30 -> JMP loc_44
         "EventRect004101": [
@@ -256,7 +1152,7 @@ def patch(
     commented out.
     """
     if random_pokemon:
-        CHAPTER_PATCHES["c026"] += [
+        mods.CHAPTER_PATCHES["c026"] += [
             # PUSH32 17018892		; @5068 -> JMP loc_5203
             (5068, 0x00_59_00_08),
             (5069, 0x0),
@@ -275,7 +1171,7 @@ def patch(
     """A patch to allow any blastoise to be usable to complete the 
     forest fire, rather than specifically needing to have 17018880 in your party."""
     # TODO modify this if species field moves become random
-    CHAPTER_PATCHES["c026"] += [
+    mods.CHAPTER_PATCHES["c026"] += [
         # PUSH32 17018880		; @4429 -> PUSH 5 and NOP 0
         (4429, 0x00_05_00_10),
         (4430, 0x0),
@@ -291,7 +1187,7 @@ def patch(
     a simple check is down to check if still in chapter 29, or not.
     This check now always results in not being in chapter 29.
     """
-    EVENTRECT_PATCHES["EventRect011011"] += [
+    mods.EVENTRECT_PATCHES["EventRect011011"] += [
         #  PUSH 29		; @10  -> PUSH 0
         (10, 0x00_00_00_10)
     ]
@@ -303,14 +1199,14 @@ def patch(
     if random_pokemon:
         m = CompactMapData.from_map_name(prsoa_patch_instance, "m011_005")
         if m:
-            FIELD_MAP_PATCHES["m011_005"] += [
+            mods.FIELD_MAP_PATCHES["m011_005"] += [
                 #  PUSH 319		; @23
                 (23, data.form_id_to_species[m.pokemon[5]].national_id << 16 | 0x10)
             ]
 
     """post mission 5"""
     """Allows going back before going to the ranger union"""
-    EVENTRECT_PATCHES["EventRect014002"] += [
+    mods.EVENTRECT_PATCHES["EventRect014002"] += [
         #  PUSH 30	; @10   -> PUSH 0
         (10, 0x00_00_00_10)
     ]
@@ -322,7 +1218,7 @@ def patch(
     flags in a vanilla game. Can consider removing the doduo from
     required. But likely not possible
     """
-    EVENTRECT_PATCHES["EventRect015102"] += [
+    mods.EVENTRECT_PATCHES["EventRect015102"] += [
         #  PUSH 33		; @12
         (12, 0x00_00_00_10)
     ]
@@ -337,7 +1233,7 @@ def patch(
     and going to the east without completing mission 6 first
     Changes were the player is thrown by the trampoline plant
     """
-    AREA_PATCHES[16] += [
+    mods.AREA_PATCHES[16] += [
         #  PUSH 256		; @98
         (98, 0x01_10_00_10),
         #  PUSH 30720		; @99
@@ -353,13 +1249,13 @@ def patch(
         """The purpose is to change minimal behaviour, and allow reusing the settingsvar
         variable to let the client communicate that the ship can be enterd.
         """
-        EVENTRECT_PATCHES["EventRect001005"] += [
+        mods.EVENTRECT_PATCHES["EventRect001005"] += [
             #  PUSH 0		; @27 -> push 2
             (27, 0x00_02_00_10),
             #  IS_EQ 		; @28 -> IS_LT
             (28, 0x00_0D_00_16),
         ]
-        CHAPTER_PATCHES["c039"] += [
+        mods.CHAPTER_PATCHES["c039"] += [
             # PUSH 1		; @16753 -> PUSH 2
             (16753, 0x00_02_00_10)
         ]
@@ -370,7 +1266,7 @@ def patch(
         rom.files[file_name] = EventRect019011
 
         mes = message_file_to_json(rom, "chapter", "chapter038_mes_us")
-        EDITED_MES["chapter"]["chapter038_mes_us"] = mes
+        mods.EDITED_MES["chapter"]["chapter038_mes_us"] = mes
 
         mes[6] = (
             "[W:01][C:4]Archipelago[C:2][W:00]:[E]You can't continue yet![R]"
@@ -390,7 +1286,7 @@ def patch(
     # so far it is unknown if ones chapter scripts can be called from a different chapter.
     #
     # This would change the fog being destroyed to a settings variable.
-    # CHAPTER_PATCHES["c043"] += [
+    # mods.CHAPTER_PATCHES["c043"] += [
     #     # 	PUSH 3		; @6911
     #     # 	PUSH 0		; @6912
     #     # 	SYSCALL 2, 132, 2		;syscall_2_132 @6913
@@ -401,7 +1297,7 @@ def patch(
     #
     # changing this influences when the fog disappears. However it is still
     # unknown what check is truly used to determine things.
-    # FIELD_MAP_PATCHES["m022_001"] += [
+    # mods.FIELD_MAP_PATCHES["m022_001"] += [
     #     # 	PUSH 3		; @55
     #     (55, 0x00_01_00_10)
     # ]
@@ -422,7 +1318,7 @@ def patch(
         rom.files[file_name] = EventRect023027
 
         mes = message_file_to_json(rom, "chapter", "chapter043_mes_us")
-        EDITED_MES["chapter"]["chapter043_mes_us"] = mes
+        mods.EDITED_MES["chapter"]["chapter043_mes_us"] = mes
 
         mes[14] = (
             f"[W:01][C:4]Sven[C:2][W:00]:[E]Whoa! Careful from up there![R]"
@@ -434,7 +1330,7 @@ def patch(
     """Allows any skuntank to be needed in the party, rather than only
         the specific skuntank to be able to continue to using stink.
     """
-    CHAPTER_PATCHES["c043"] += [
+    mods.CHAPTER_PATCHES["c043"] += [
         #  PUSH32 17563648		; @12747
         (12747, 0x0),
         (12748, 0x00_CE_00_10),
@@ -462,7 +1358,7 @@ def patch(
 
     """mission 13"""
     """Allows re-entering Sea of Wailord before completing mission 13"""
-    FIELD_MAP_PATCHES["m010_020"] += [
+    mods.FIELD_MAP_PATCHES["m010_020"] += [
         (86, 0x00_00_00_11),
         (87, 0x02_05_A0_04),
         (88, 0x08_37_01_01),
@@ -491,14 +1387,14 @@ def patch(
 
     """Mission 13"""
     """Allows leaving the Oil Field Hideout when Isaac is following you"""
-    EVENTRECT_PATCHES["EventRect030004"] += [
+    mods.EVENTRECT_PATCHES["EventRect030004"] += [
         # 	PUSHRESULT 		; @22
         (22, 0x00_00_00_10)
     ]
 
     """Mission 15"""
     if "Protect the Ranger Union HQ!" in slot_data.get("optional_patches", []):
-        EVENTRECT_PATCHES["EventRect017003"] += [
+        mods.EVENTRECT_PATCHES["EventRect017003"] += [
             # 	PUSHRESULT 		; @134
             (134, 0x00_01_00_10),
             #  PUSHRESULT 		; @151
@@ -506,228 +1402,13 @@ def patch(
         ]
 
     """partner patches"""
-
     partners = prsoa_patch_instance.files.get("partners.txt")
     if partners:
-        partners = orjson.loads(partners)
-
-        starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
-
-        CHAPTER_PATCHES["c013"] += [
-            # 	PUSH 396		; @4460
-            # 	PUSH 170		; @4461
-            (4460, starly.national_id << 16 | 0x10),
-            (4461, 311 << 16 | 0x10),
-            # 	PUSH 396		; @8463
-            # 	PUSH 170		; @8464
-            (8463, starly.national_id << 16 | 0x10),
-            (8464, 311 << 16 | 0x10),
-            # PUSH 170		; @8557
-            (8557, 311 << 16 | 0x10),
-            # 	PUSH 396		; @10605
-            # 	PUSH 170		; @10606
-            (10605, starly.national_id << 16 | 0x10),
-            (10606, 311 << 16 | 0x10),
-            #  PUSH 396
-            *list_of_same_patches(
-                starly.national_id << 16 | 0x10,
-                [
-                    4228,
-                    4464,
-                    8467,
-                    8546,
-                    9679,
-                    9731,
-                    10609,
-                    11485,
-                    12022,
-                ],
-            ),
-            #
-            # PUSH 188
-            *list_of_same_patches(
-                312 << 16 | 0x10,
-                [4495, 8486, 8615, 10634],
-            ),
-            #  PUSH 417
-            *list_of_same_patches(
-                pach.national_id << 16 | 0x10,
-                [
-                    4179,
-                    4494,
-                    4498,
-                    8485,
-                    8489,
-                    8604,
-                    9622,
-                    9726,
-                    10633,
-                    10637,
-                    11505,
-                    12041,
-                ],
-            ),
-            #
-            # PUSH 215
-            *list_of_same_patches(
-                313 << 16 | 0x10,
-                [4529, 8508, 8673, 10662],
-            ),
-            #  PUSH 446
-            *list_of_same_patches(
-                pach.national_id << 16 | 0x10,
-                [
-                    4203,
-                    4528,
-                    4532,
-                    8507,
-                    8511,
-                    8662,
-                    9627,
-                    9674,
-                    10661,
-                    10665,
-                    11525,
-                    12060,
-                ],
-            ),
-        ]
-
-        kricketot = 314
-        CHAPTER_PATCHES["c029"] += [
-            # PUSH 175		; @3670
-            (3670, kricketot << 16 | 0x10),  # kricketot
-        ]
-        # will need to patch a lot of text
-
-        cranidos = 315
-        QUEST_PATCHES["q035"] += [
-            # PUSH 182		; @429
-            (429, cranidos << 16 | 0x10),
-        ]
-
-        turtwig = 316
-        QUEST_PATCHES["q046"] += [
-            # 	PUSH 161		; @457
-            (457, turtwig << 16 | 0x10)
-        ]
-
-        croagunk = 317
-        CHAPTER_PATCHES["c036"] += [
-            # 	PUSH 220		; @2173
-            (2173, croagunk << 16 | 0x10)
-        ]
-
-        mime_jr = 318
-        CHAPTER_PATCHES["c039"] += [
-            # PUSH 210		; @2298
-            (2298, mime_jr << 16 | 0x10)
-        ]
-
-        shieldon = 319
-        QUEST_PATCHES["q036"] += [
-            # PUSH 183		; @359
-            (359, shieldon << 16 | 0x10),
-        ]
-
-        chimchar = 320
-        QUEST_PATCHES["q037"] += [
-            # PUSH 164		; @604
-            (604, chimchar << 16 | 0x10)
-        ]
-
-        piplup = 321
-        QUEST_PATCHES["q045"] += [
-            # PUSH 167		; @478
-            (478, piplup << 16 | 0x10)
-        ]
-
-        snover = 322
-        QUEST_PATCHES["q039"] += [
-            # 	PUSH 226		; @671
-            (671, snover << 16 | 0x10)
-        ]
-
-        sneasel = 323
-        QUEST_PATCHES["q038"] += [
-            # PUSH 99		; @536
-            (536, sneasel << 16 | 0x10)
-        ]
-
-        misdreavus = 323
-        QUEST_PATCHES["q040"] += [
-            #  PUSH 92		; @799
-            (799, misdreavus << 16 | 0x10)
-        ]
+        patch_random_partner(mods, orjson.loads(partners))
 
     unlock_partner_as_items = slot_data.get("partner_sanity")
     if unlock_partner_as_items:
-
-        CHAPTER_PATCHES["c029"] += [(4914, 0x0), (4915, 0x0)]
-
-        CHAPTER_PATCHES["c036"] += [(2772, 0x0), (2773, 0x0)]
-        CHAPTER_PATCHES["c051"] += [(8278, 0x0), (8279, 0x0)]
-
-        """Makes cranidos automatically leave"""
-        QUEST_PATCHES["q035"] += [
-            #  SYSCALL 2, 173, 1		;orr_partner_pokemon @962
-            (961, 0x0),
-            (962, 0x0),
-            # PUSH 1		; @966 -> JMP loc_1177
-            (966, 0x00_D2_00_08),
-        ]
-
-        # TODO UNTESTED (nobody has time for that)
-        QUEST_PATCHES["q046"] += [
-            (925, 0x0),
-            (926, 0x0),
-            # PUSH 1		; @930
-            (930, 0x00_D2_00_08),
-        ]
-
-        QUEST_PATCHES["q036"] += [
-            (839, 0x0),
-            (840, 0x0),
-            (841, 0x0),
-            # 	PUSH 1		; @845
-            (845, 0x00_CF_00_08),
-        ]
-
-        QUEST_PATCHES["q037"] += [
-            (1116, 0x0),
-            (1117, 0x0),
-            # PUSH 1		; @1121
-            (1121, 0x00_CE_00_08),
-        ]
-
-        QUEST_PATCHES["q045"] += [
-            (940, 0x0),
-            (941, 0x0),
-            # PUSH 1		; @987
-            (987, 0x00_D1_00_08),
-        ]
-
-        QUEST_PATCHES["q039"] += [
-            (1252, 0x0),
-            (1253, 0x0),
-            # 	PUSH 1		; @1257
-            (1257, 0x00_D1_00_08),
-        ]
-
-        QUEST_PATCHES["q038"] += [
-            (1044, 0x0),
-            (1045, 0x0),
-            (1046, 0x0),
-            # 	PUSH 1		; @1050
-            (1050, 0x00_D2_00_08),
-        ]
-
-        QUEST_PATCHES["q040"] += [
-            (1444, 0x0),
-            (1445, 0x0),
-            #  PUSH 1		; @1449
-            (1449, 0x00_D2_00_08),
-        ]
+        patch_partner_as_item(mods)
 
     """ranger rank"""
     if slot_data.get("rank_up_item"):
@@ -743,650 +1424,46 @@ def patch(
             ("c059", 5964),
             ("c069", 1921),
         ]:
-            CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
+            mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
 
     """styler type"""
     if slot_data.get("styler_model_item"):
         for ch, instr in [("c021", 2331), ("c043", 1805)]:
-            CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
+            mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
 
     """staraptor"""
     if "Early Staraptor" in slot_data.get("optional_patches", []):
-        m003_st = [
-            2,
-            3,
-            5,
-            7,
-            9,
-            11,
-            13,
-            15,  # 18,?? not same spot likely
-            21,
-            23,
-            24,
-            26,
-            27,
-            28,
-            29,
-            30,
-            31,
-            33,
-            # 35, not same
-            36,
-            38,
-            39,
-            41,
-            43,
-        ]
-        for chapter in m003_st:
-            chapter = f"c{chapter:03}"
-            CHAPTER_PATCHES[chapter] += [
-                # m003
-                # PUSH 43		; @254  -> PUSH 0
-                (254, 0x00_00_00_10),
-                # m007
-                # PUSH 43		; @278  -> PUSH 0
-                (278, 0x00_00_00_10),
-                # m009
-                # PUSH 43		; @350  -> PUSH 0
-                (350, 0x00_00_00_10),
-                # m014
-                # PUSH 43		; @410  -> PUSH 0
-                (410, 0x00_00_00_10),
-                # m017
-                # PUSH 43		; @551  -> PUSH 0
-                (551, 0x00_00_00_10),
-                # m018
-                # PUSH 43		; @563  -> PUSH 0
-                (563, 0x00_00_00_10),
-            ]
+        patch_staraptor(mods)
+
+    """auto close text"""
+    patch_auto_advance_auto_close(rom, mods, slot_data)
 
     if random_pokemon:
-        try:
-            script_mons = orjson.loads(
-                prsoa_patch_instance.get_file("modified_script_mons.json")
-            )
-        except:
-            script_mons = {}
+        patch_random_pokemon(prsoa_patch_instance, mods)
 
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_002")
-        if m:
-            bidoof = m.npcs[4]["id"]
-            CHAPTER_PATCHES["c007"] += [
-                #  PUSH 173		; @8307
-                (8307, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8362
-                (8362, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8425
-                (8425, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8480
-                (8480, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8543
-                (8543, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8609
-                (8609, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8611
-                (8611, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8690
-                (8690, bidoof << 16 | 0x10),
-                #  PUSH 173		; @8692
-                (8692, bidoof << 16 | 0x10),
-            ]
-
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_011")
-        if m:
-            CHAPTER_PATCHES["c009"] += [
-                (i, 0x0) for i in range(4394, 4423 + 1) if i not in [4400, 4401]
-            ]
-            # this patch messes up a couple textboxes NO clue why. Anywayssss
-            # randomizing them is worth it :) TODO figure out why this crashes
-            CHAPTER_PATCHES["c009"] += [
-                #  PUSH 46		; @4550
-                (4550, m.pokemon[0] << 16 | 0x10),
-                #  PUSH 46		; @4552
-                (4552, m.pokemon[1] << 16 | 0x10),
-                #  PUSH 46		; @4554
-                (4554, m.pokemon[2] << 16 | 0x10),
-                #  PUSH 46		; @4556
-                (4556, m.pokemon[3] << 16 | 0x10),
-            ]
-
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_001")
-        if m:
-            CHAPTER_PATCHES["c018"] += [
-                #  PUSH 129		; @3476
-                (3476, m.npcs[4]["id"] << 16 | 0x10)
-            ]
-            CHAPTER_PATCHES["c013"] += [
-                # PUSH 310		; @13305
-                (13305, m.npcs[2]["id"] << 16 | 0x10)
-            ]
-
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m006_001")
-        if m:
-            CHAPTER_PATCHES["c023"] += [
-                # PUSH 20		; @2262
-                (2262, m.pokemon[5] << 16 | 0x10)
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m004_001")
-        if m:
-            QUEST_PATCHES["q001"] += [
-                # PUSH 113		; @369
-                (369, m.npcs[15]["id"] << 16 | 0x10)
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m009_002")
-        if m:
-            CHAPTER_PATCHES["c026"] += [
-                # PUSH 180		; @2353
-                (2353, m.npcs[12]["id"] << 16 | 0x10),
-                # PUSH 180		; @2355
-                (2355, m.npcs[13]["id"] << 16 | 0x10),
-                # PUSH 180		; @2357
-                (2357, m.npcs[14]["id"] << 16 | 0x10),
-                # PUSH 180		; @2359
-                (2359, m.npcs[15]["id"] << 16 | 0x10),
-            ]
-            QUEST_PATCHES["q035"] += [
-                #  PUSH 4		; @431
-                (431, m.npcs[10]["id"] << 16 | 0x10)
-            ]
-
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m010_003")
-        if m:
-            CHAPTER_PATCHES["c028"] += [
-                # 	PUSH 8		; @6352
-                (6352, m.npcs[19]["id"] << 16 | 0x10),
-                # PUSH 8		; @6354
-                (6354, m.npcs[20]["id"] << 16 | 0x10),
-                # PUSH 8		; @6356
-                (6356, m.npcs[21]["id"] << 16 | 0x10),
-                # PUSH 8		; @6358
-                (6358, m.npcs[22]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m001_005")
-        if m:
-            CHAPTER_PATCHES["c036"] += [
-                # PUSH 222		; @5656
-                (5656, m.npcs[18]["id"] << 16 | 0x10),
-                # PUSH 222		; @5658
-                (5658, m.npcs[19]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_003")
-        if m:
-            CHAPTER_PATCHES["c038"] += [
-                #  PUSH 101		; @4177
-                (4177, m.npcs[4]["id"] << 16 | 0x10),
-                # PUSH 100		; @4179
-                (4179, m.npcs[3]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_004")
-        if m:
-            CHAPTER_PATCHES["c038"] += [
-                #  PUSH 57		; @4622
-                (4622, m.npcs[3]["id"] << 16 | 0x10),
-                # 	PUSH 140		; @6137
-                (6137, m.npcs[4]["id"] << 16 | 0x10),
-                # 	PUSH 140		; @6139
-                (6139, m.npcs[5]["id"] << 16 | 0x10),
-                # 	PUSH 140		; @6141
-                (6141, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_002")
-        if m:
-            CHAPTER_PATCHES["c038"] += [
-                # PUSH 23		; @8612
-                (8612, m.npcs[12]["id"] << 16 | 0x10),
-                # PUSH 7		; @8614
-                (8614, m.npcs[13]["id"] << 16 | 0x10),
-                # PUSH 7		; @8616
-                (8616, m.npcs[14]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_001")
-        if m:
-            CHAPTER_PATCHES["c039"] += [
-                # PUSH 32		; @1782
-                (1782, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 32		; @1784
-                (1784, m.npcs[3]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_007")
-        if m:
-            CHAPTER_PATCHES["c039"] += [
-                # PUSH 82		; @4786
-                (4786, m.npcs[1]["id"] << 16 | 0x10),
-                # PUSH 82		; @4788
-                (4788, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 82		; @4790
-                (4790, m.npcs[3]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_003")
-        if m:
-            CHAPTER_PATCHES["c039"] += [
-                # PUSH 101		; @7018
-                (7018, m.npcs[7]["id"] << 16 | 0x10),
-                # PUSH 101		; @7018
-                (7020, m.npcs[8]["id"] << 16 | 0x10),
-                # PUSH 101		; @7018
-                (7022, m.npcs[9]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_008")
-        if m:
-            CHAPTER_PATCHES["c039"] += [
-                # PUSH 55		; @8455
-                (8455, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 55		; @8455
-                (8457, m.npcs[3]["id"] << 16 | 0x10),
-                # PUSH 205		; @10021
-                (10021, m.npcs[6]["id"] << 16 | 0x10),
-                # PUSH 205		; @10023
-                (10023, m.npcs[7]["id"] << 16 | 0x10),
-                # PUSH 205		; @10025
-                (10025, m.npcs[8]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m022_001")
-        if m:
-            CHAPTER_PATCHES["c043"] += [
-                # PUSH 91		; @4623
-                (4623, m.npcs[8]["id"] << 16 | 0x10),
-                # PUSH 91		; @4623
-                (4625, m.npcs[9]["id"] << 16 | 0x10),
-                # PUSH 91		; @4623
-                (4627, m.npcs[10]["id"] << 16 | 0x10),
-                # PUSH 53		; @5306
-                (5306, m.npcs[11]["id"] << 16 | 0x10),
-                # PUSH 53		; @5306
-                (5308, m.npcs[12]["id"] << 16 | 0x10),
-                # PUSH 53		; @5306
-                (5310, m.npcs[13]["id"] << 16 | 0x10),
-                # PUSH 91		; @5930
-                (5930, m.npcs[8]["id"] << 16 | 0x10),
-                # PUSH 91		; @5932
-                (5932, m.npcs[9]["id"] << 16 | 0x10),
-                # PUSH 53		; @5934
-                (5934, m.npcs[11]["id"] << 16 | 0x10),
-                # PUSH 53		; @5936
-                (5936, m.npcs[12]["id"] << 16 | 0x10),
-            ]
-            QUEST_PATCHES["q037"] += [
-                # PUSH 7		; @602
-                (602, m.npcs[5]["id"] << 16 | 0x10),
-                # PUSH 7		; @606
-                (606, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m024_004")
-        if m:
-            CHAPTER_PATCHES["c046"] += [
-                # PUSH 21		; @1279
-                (1279, m.npcs[1]["id"] << 16 | 0x10),
-                # PUSH 21		; @1279
-                (1281, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 21		; @1279
-                (1283, m.npcs[3]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m026_001")
-        if m:
-            CHAPTER_PATCHES["c046"] += [
-                # PUSH 109		; @2081
-                (2081, m.npcs[9]["id"] << 16 | 0x10),
-            ]
-            QUEST_PATCHES["q045"] += [
-                # PUSH 109		; @480
-                (480, m.npcs[11]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m028_001")
-        if m:
-            CHAPTER_PATCHES["c048"] += [
-                # PUSH 108		; @2813
-                (2813, m.npcs[3]["id"] << 16 | 0x10),
-                (2815, m.npcs[4]["id"] << 16 | 0x10),
-                (2817, m.npcs[5]["id"] << 16 | 0x10),
-                (2819, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m028_020")
-        if m:
-            CHAPTER_PATCHES["c048"] += [
-                # 	PUSH 119		; @3841
-                (3841 + i * 2, m.npcs[4 + i]["id"] << 16 | 0x10)
-                for i in range(8)
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_014")
-        if m:
-            CHAPTER_PATCHES["c051"] += [
-                # 	PUSH 212		; @3321
-                (3321 + i * 2, m.npcs[2 + i]["id"] << 16 | 0x10)
-                for i in range(5)
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_006")
-        if m:
-            CHAPTER_PATCHES["c051"] += [
-                *[
-                    # 	PUSH 159		; @4046
-                    (4046 + i * 2, m.npcs[2 + i]["id"] << 16 | 0x10)
-                    for i in range(4)
-                ],
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m019_011")
-        if m:
-            CHAPTER_PATCHES["c051"] += [
-                # 	PUSH 165		; @5027
-                (5027 + i * 2, m.npcs[6 + i]["id"] << 16 | 0x10)
-                for i in range(2)
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_001")
-        if m:
-            CHAPTER_PATCHES["c053"] += [
-                # PUSH 59		; @3209
-                (3209, m.npcs[4]["id"] << 16 | 0x10),
-                (3211, m.npcs[5]["id"] << 16 | 0x10),
-                (3213, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_002")
-        if m:
-            CHAPTER_PATCHES["c053"] += [
-                # PUSH 223		; @1579
-                (1579, m.npcs[1]["id"] << 16 | 0x10),
-                (1581, m.npcs[2]["id"] << 16 | 0x10),
-                (1583, m.npcs[3]["id"] << 16 | 0x10),
-                (1585, m.npcs[4]["id"] << 16 | 0x10),
-                # PUSH 61		; @3621
-                (3621, m.npcs[6]["id"] << 16 | 0x10),
-                (3623, m.npcs[7]["id"] << 16 | 0x10),
-                (3625, m.npcs[8]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m029_003")
-        if m:
-            CHAPTER_PATCHES["c053"] += [
-                # PUSH 157		; @2123
-                (2123, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 61		; @3621
-                (2125, m.npcs[3]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_008")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 135		; @12745
-                (
-                    12782,
-                    data.form_id_to_species[m.npcs[1]["id"]].national_id << 16 | 0x10,
-                ),
-                # PUSH 71		; @12782
-                (12782, m.npcs[1]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_009")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 331		; @13059
-                (13059, push_national(m.npcs[1]["id"])),
-                # PUSH 143		; @13109
-                (13109, m.npcs[1]["id"] << 16 | 0x10),
-                (13111, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_016")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # 	PUSH 129		; @5720
-                (5720, m.npcs[7]["id"] << 16 | 0x10),
-                *[(5722 + i * 2, m.npcs[12 + i]["id"] << 16 | 0x10) for i in range(7)],
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_013")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 34		; @14568
-                (14568, m.npcs[1]["id"] << 16 | 0x10),
-                (14570, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_012")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 430		; @14066
-                (14066, push_national(m.npcs[3]["id"])),
-                # PUSH 198		; @14091
-                (14091, push_national(m.npcs[2]["id"])),
-                # PUSH 201		; @14113
-                (14113, m.npcs[3]["id"] << 16 | 0x10),
-                (14115, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_015")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 122		; @4059
-                (4059, push_national(m.npcs[5]["id"])),
-                # PUSH 62		; @4109
-                (4109, m.npcs[5]["id"] << 16 | 0x10),
-                (4111, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_018")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 185		; @13567
-                (13567, m.npcs[1]["id"] << 16 | 0x10),
-                (13569, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_019")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 435		; @14967
-                (14967, push_national(m.npcs[1]["id"])),
-                # PUSH 206		; @14995
-                (14995, m.npcs[1]["id"] << 16 | 0x10),
-                (14997, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m030_020")
-        if m:
-            CHAPTER_PATCHES["c054"] += [
-                # PUSH 33		; @15460
-                (15460, m.npcs[1]["id"] << 16 | 0x10),
-                (15462, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m036_009")
-        if m:
-            QUEST_PATCHES["q027"] += [
-                # PUSH 344		; @585
-                (585, push_national(m.npcs[1]["id"])),
-                # PUSH 146		; @614
-                (614, m.npcs[1]["id"] << 16 | 0x10),
-                (616, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m017_007")
-        if m:
-            CHAPTER_PATCHES["c059"] += [
-                *[
-                    (i, push_national(m.npcs[12]["id"]))
-                    for i in [
-                        4479,
-                        4482,
-                        4758,
-                        4761,
-                        4792,
-                        4795,
-                        4829,
-                        4860,
-                        4863,
-                        4998,
-                        5001,
-                    ]
-                ],
-                # 	PUSH 173		; @5088
-                *[(5088 + i * 2, m.npcs[12 + i]["id"] << 16 | 0x10) for i in range(8)],
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_001")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 110		; @2418
-                (2418, push_national(m.npcs[8]["id"])),
-                # PUSH 435		; @2423
-                (2423, push_national(m.npcs[9]["id"])),
-                # PUSH 54		; @2484
-                (2484, m.npcs[8]["id"] << 16 | 0x10),
-                (2486, m.npcs[9]["id"] << 16 | 0x10),
-                # PUSH 275		; @2795
-                (2795, push_national(m.npcs[7]["id"])),
-                # PUSH 121		; @2839
-                (2839, m.npcs[7]["id"] << 16 | 0x10),
-            ]
-            if script_mons.get("NUZLEAF_2_1", False):
-                CHAPTER_PATCHES["c061"] += [
-                    (2841, script_mons["NUZLEAF_2_1"] << 16 | 0x10),
-                    (2843, script_mons["NUZLEAF_2_2"] << 16 | 0x10),
-                ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_002")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 26		; @5352
-                (5352, m.npcs[2]["id"] << 16 | 0x10),
-                # PUSH 52		; @5355
-                (5355, m.npcs[3]["id"] << 16 | 0x10),
-                # PUSH 45		; @5358
-                (5358, m.npcs[4]["id"] << 16 | 0x10),
-                # PUSH 356		; @6029
-                (6029, push_national(m.npcs[1]["id"])),
-                # PUSH 150		; @6050
-                (6050, m.npcs[1]["id"] << 16 | 0x10),
-                # PUSH 150		; @6050
-                (6052, m.npcs[1]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_019")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 444		; @6497
-                (6497, push_national(m.npcs[4]["id"])),
-                # PUSH 214		; @6525
-                (6525, m.npcs[4]["id"] << 16 | 0x10),
-                (6527, m.npcs[4]["id"] << 16 | 0x10),
-                (6529, m.npcs[4]["id"] << 16 | 0x10),
-                #
-                # PUSH 94		; @7026
-                (7026, push_national(m.npcs[5]["id"])),
-                (7028, push_national(m.npcs[6]["id"])),
-                # PUSH 48		; @7083
-                (7083, m.npcs[5]["id"] << 16 | 0x10),
-                (7085, m.npcs[6]["id"] << 16 | 0x10),
-                #
-                # PUSH 473		; @7634
-                (7634, push_national(m.npcs[7]["id"])),
-                # PUSH 420		; @7662
-                (7662, m.npcs[7]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_006")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 196		; @9762
-                (9762, push_national(m.npcs[1]["id"])),
-                # PUSH 89		; @9783
-                (9783, m.npcs[1]["id"] << 16 | 0x10),
-            ]
-            if script_mons.get("UMBREON", False):
-                CHAPTER_PATCHES["c061"] += [
-                    (9785, script_mons["UMBREON"] << 16 | 0x10),
-                ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_009")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 437		; @10273
-                (10273, push_national(m.npcs[2]["id"])),
-                # PUSH 208		; @10303
-                (10303, m.npcs[2]["id"] << 16 | 0x10),
-            ]
-            if script_mons.get("BRONZONG", False):
-                CHAPTER_PATCHES["c061"] += [
-                    (10305, script_mons["BRONZONG"] << 16 | 0x10),
-                ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_003")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 257		; @11892
-                (11892, push_national(m.npcs[6]["id"])),
-                # PUSH 118		; @11920
-                (11920, m.npcs[6]["id"] << 16 | 0x10),
-                (11922, m.npcs[6]["id"] << 16 | 0x10),
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_012")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 167		; @13127
-                (13127, push_national(m.npcs[8]["id"])),
-                (13132, push_national(m.npcs[9]["id"])),
-                (13137, push_national(m.npcs[10]["id"])),
-                # 	PUSH 76		; @13170
-                *[(13170 + i * 2, m.npcs[8]["id"] << 16 | 0x10) for i in range(5)],
-                # PUSH 451		; @17672
-                (17672, push_national(m.npcs[11]["id"])),
-                (17677, push_national(m.npcs[12]["id"])),
-                (17682, push_national(m.npcs[13]["id"])),
-                # 	PUSH 219		; @17705
-                *[(17705 + i * 2, m.npcs[11 + i]["id"] << 16 | 0x10) for i in range(3)],
-                # PUSH 436		; @18139
-                (18139, push_national(m.npcs[14]["id"])),
-                (18144, push_national(m.npcs[15]["id"])),
-                (18149, push_national(m.npcs[16]["id"])),
-                # 	PUSH 207		; @18184
-                *[(18184 + i * 2, m.npcs[14 + i]["id"] << 16 | 0x10) for i in range(3)],
-                # PUSH 182		; @19320
-                (19320, push_national(m.npcs[17]["id"])),
-                (19325, push_national(m.npcs[18]["id"])),
-                (19330, push_national(m.npcs[19]["id"])),
-                # 	PUSH 85		; @19357
-                *[(19357 + i * 2, m.npcs[17 + i]["id"] << 16 | 0x10) for i in range(3)],
-                # PUSH 332		; @19836
-                (19836, push_national(m.npcs[20]["id"])),
-                (19841, push_national(m.npcs[21]["id"])),
-                (19846, push_national(m.npcs[22]["id"])),
-                # PUSH 144		; @19877
-                *[(19877 + i * 2, m.npcs[20 + i]["id"] << 16 | 0x10) for i in range(3)],
-                # PUSH 136		; @20370
-                (20370, push_national(m.npcs[20]["id"])),
-                (20375, push_national(m.npcs[21]["id"])),
-                (20380, push_national(m.npcs[22]["id"])),
-                # PUSH 72		; @20409
-                *[(20409 + i * 2, m.npcs[23 + i]["id"] << 16 | 0x10) for i in range(3)],
-            ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_016")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 65		; @16221
-                (16221, push_national(m.npcs[1]["id"])),
-                # PUSH 30		; @16256
-                (16256, m.npcs[1]["id"] << 16 | 0x10),
-            ]
-            if script_mons.get("SCEPTILE", False):
-                CHAPTER_PATCHES["c061"] += [
-                    (16258, script_mons["SCEPTILE"] << 16 | 0x10),
-                    (16260, script_mons["LUXRAY"] << 16 | 0x10),
-                ]
-        m = CompactMapData.from_map_name(prsoa_patch_instance, "m038_018")
-        if m:
-            CHAPTER_PATCHES["c061"] += [
-                # PUSH 282		; @22689
-                (22689, push_national(m.npcs[7]["id"])),
-                (22694, push_national(m.npcs[6]["id"])),
-                # PUSH 98		; @22732
-                (22732, m.npcs[6]["id"] << 16 | 0x10),
-                (22734, m.npcs[7]["id"] << 16 | 0x10),
-            ]
-
-    for eventrect, writes in EVENTRECT_PATCHES.items():
+    for eventrect, writes in mods.EVENTRECT_PATCHES.items():
         base_num = eventrect.strip("EventRect")[0:3]
         file_name = f"/data/Script/field/eventrect/er{base_num}/{eventrect}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
-    for area_num, writes in AREA_PATCHES.items():
+    for area_num, writes in mods.AREA_PATCHES.items():
         file_name = f"/data/Script/area/m{area_num:03}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
-    for map_name, writes in FIELD_MAP_PATCHES.items():
+    for map_name, writes in mods.FIELD_MAP_PATCHES.items():
         area = map_name.split("_")[0]
         file_name = f"/data/Script/field/map/{area}/{map_name}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
-    for chapter, writes in CHAPTER_PATCHES.items():
+    for chapter, writes in mods.CHAPTER_PATCHES.items():
         file_name = f"/data/Script/chapter/{chapter}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
-    for chapter, writes in QUEST_PATCHES.items():
+    for chapter, writes in mods.QUEST_PATCHES.items():
         file_name = f"/data/Script/quest/{chapter}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
-    for category, values in EDITED_MES.items():
+    for category, values in mods.EDITED_MES.items():
         for file, file_json in values.items():
             json_to_mes(rom, file_json, category, file)
 
@@ -1398,11 +1475,12 @@ def code_patch(
     files_dump: dict[str, bytes | bytearray],
     slot_data,
 ):
-    NOP_INSTRUCTION = 0xE1A0_0000  # mov r0, #0x0 (not really nop)
+    NOP_INSTRUCTION = 0xE1_A0_0000  # mov r0, r0
     # NOP	00 F0 20 E3
     # MOV R0, R0	00 00 A0 E1
     arm9_patches = []
 
+    """SO FAR THAT I KNOW, A arm9 patch is equivalent to its ram address but with 02.. padding"""
     """instant text speed"""
     # just forces it in, which means no custom text speeds are used anymore
     if "Instant text" in slot_data.get("optional_patches", []):
@@ -1410,6 +1488,57 @@ def code_patch(
             (0xA854, 0xE3A00000),
             (0xA858, 0xE584009C),
             (0xA85C, 0xEA000005),
+        ]
+
+    auto_text = slot_data.get("auto_text_patch", {})
+    advance_delay = auto_text.get("auto_advance", -1)
+    close_delay = auto_text.get("auto_close", -1)
+    """auto advance text & auto close text"""
+    if advance_delay != -1 or close_delay != -1:
+        if close_delay == -1:
+            close_delay = 0xFF
+        if advance_delay == -1:
+            advance_delay = 0xFF
+        """modifies checks related to the flag so it can be any positive number"""
+        """function auto advance and auto close, but means you can no longer press any inputs to continue.."""
+        """
+        dead space with this patch:
+        syscall enable auto advancetext
+        """
+        arm9_patches += [
+            # these patch in that the delay is automatically loaded in
+            (0x9D98, 0xEA_00_8A_FF),  # b SysCallDisableAutoAdvanceText
+            #
+            (0x2C99C, 0xE1_A0_40_01),  # mov r4, r1
+            (0x2C9A0, 0xE3_A0_10_01),  # mov r1, #0x1
+            (0x2C9A4, 0xE5_80_10_58),  # str r1,[r0,#0x58]
+            (0x2C9A8, 0xE5_80_10_64),  # str r1,[r0,#0x64]
+            (0x2C9AC, 0xE3_A0_10_00 | advance_delay),  # mov r1, #0x??
+            (0x2C9B0, 0xE5_80_10_5C),  # str r1,[r0,#0x5c]
+            (0x2C9B4, 0xE3_A0_10_00 | close_delay),  # mov r1, #0x??
+            (0x2C9B8, 0xE5_80_10_68),  # str r1,[r0,#0x68]
+            (0x2C9BC, 0xEA_FF_74_F6),  # b LAB_02009d9c
+            # these patch in that with a delay you can still advance manually
+            # makes use of the space freed in enableautoadvance and disableautoadvance
+            (0xA190, 0xEB_00_02_24),  # bl EnableAutoAdvanceTextWithDelay
+            (0xA194, NOP_INSTRUCTION),
+            (0xA198, NOP_INSTRUCTION),
+            # this makes the other version ALSO call the above
+            (0xA224, 0xEB_00_01_FF),  # bl Enable...
+            (0xA228, NOP_INSTRUCTION),
+            (0xA22C, NOP_INSTRUCTION),
+            # modified enable and disableautoadvance
+            (0xAA28, 0xE9_2D_40_00),  # stmdb sp!,{lr}
+            (0xAA2C, 0xE1_A0_00_04),  # mov r0, r4
+            (0xAA30, 0xEB_FF_FF_D1),  # bl IsPlayerPressingTextbox
+            (0xAA34, 0xE3_50_00_00),  # cmp r0,#0x0
+            (0xAA38, 0xC3_A0_00_00),  # movgt r0,#0x0
+            (0xAA3C, 0xC5_84_00_60),  # strgt r0,[r4,#60]
+            (0xAA40, 0xE8_BD_80_00),  # ldmia sp!,{pc}
+            #  auto close manually!!!!
+            (0x9EF0, 0x1A_00_00_06),  # bne LAB_02009F10
+            (0x9EF4, NOP_INSTRUCTION),
+            (0x9EF8, NOP_INSTRUCTION),
         ]
 
     """UNSURE which of these is really necessary, test better, but it does get called separate from the syscalls"""

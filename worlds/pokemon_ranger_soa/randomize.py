@@ -1248,16 +1248,14 @@ def early_place_random_restricted(world: PokemonRSOA) -> Tuple[MonPlacer, ...]:
 def early_place_random_event_mon(world: PokemonRSOA):
     mission_goal = world.get_rule_num()
 
-    options = {
-        i
-        for i in data.species
-        if i not in world.options.blacklist_random_mons.get_blacklist("static")
-    }
+    static_blacklist = world.options.blacklist_random_mons.get_blacklist("static")
+    options = {i for i in data.species if i not in static_blacklist}
 
     not_had = sorted(options - set(world.capture_groups.get_ids_all))
     if not not_had:
         not_had = sorted(
-            {i for i in data.species} - set(world.capture_groups.get_ids_all)
+            {i for i in data.species if i not in [238]}
+            - set(world.capture_groups.get_ids_all)
         )
 
     sharpedo_form = get_random_form_health_range(
@@ -1282,9 +1280,14 @@ def early_place_random_event_mon(world: PokemonRSOA):
         [
             (i, list(world.modified_species[i].forms.values())[0].friendship_gauge)
             for i in options
+            if i
+            not in [238]
+            + static_blacklist  # browser id blacklist TODO improve user blacklist
         ],
         key=lambda x: x[1],
     )
+    if len(sorted_mons) == 0:
+        sorted_mons = [(173, 0)]
     running_options = []
     max_i = 0
     for event in sorted_events:
@@ -1306,11 +1309,15 @@ def early_place_random_event_mon(world: PokemonRSOA):
                 continue
             break
         for i in range(max_i, len(sorted_mons)):
+            max_i += 1
             if sorted_mons[i][1] < min_health:
                 continue
             if sorted_mons[i][1] > max_health:
+                max_i -= 1
                 break
             running_options.append(i)
+        if len(running_options) == 0:
+            running_options.append(max(0, max_i - 1))
         browser_id = sorted_mons[world.random.choice(running_options)][0]
         event.form_id = list(world.modified_species[browser_id].forms.keys())[0]
 

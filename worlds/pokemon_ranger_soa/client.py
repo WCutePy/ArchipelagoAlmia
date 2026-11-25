@@ -438,23 +438,32 @@ class PokemonRangerSOA(BizHawkClient):
     ) -> None:
 
         for i in range(0, min(10, len(ctx.items_received) - num_receieved_items)):
-            next_item = ctx.items_received[num_receieved_items]
-            item = data.items[items.reverse_offset_item_value(next_item.item)]
-
-            if ItemCategory.STYLER_UPGRADE in item.item_categories:
-                val = await self.handle_styler_upgrade(ctx, item, next_item.item)
-            elif ItemCategory.PLAYER_ATTRIBUTES in item.item_categories:
-                val = await self.handle_player_attributes(ctx, item, next_item.item)
-            elif ItemCategory.PARTNER in item.item_categories:
-                val = await self.handle_give_partner_pokemon(ctx, item, next_item.item)
-            elif ItemCategory.FIELD_MOVE in item.item_categories:
-                val = await self.handle_give_field_move(ctx, item, next_item.item)
-            elif ItemCategory.TRAP in item.item_categories:
-                val = await self.handle_trap(ctx, item, next_item.item)
-            elif ItemCategory.FILLER in item.item_categories:
-                val = await self.handle_filler(ctx, item, next_item.item)
-            else:
-                continue
+            next_item = ctx.items_received[num_receieved_items + i]
+            val = []
+            item = ""
+            try:
+                item = data.items[items.reverse_offset_item_value(next_item.item)]
+                if ItemCategory.STYLER_UPGRADE in item.item_categories:
+                    val = await self.handle_styler_upgrade(ctx, item, next_item.item)
+                elif ItemCategory.PLAYER_ATTRIBUTES in item.item_categories:
+                    val = await self.handle_player_attributes(ctx, item, next_item.item)
+                elif ItemCategory.PARTNER in item.item_categories:
+                    val = await self.handle_give_partner_pokemon(
+                        ctx, item, next_item.item
+                    )
+                elif ItemCategory.FIELD_MOVE in item.item_categories:
+                    val = await self.handle_give_field_move(ctx, item, next_item.item)
+                elif ItemCategory.TRAP in item.item_categories:
+                    val = await self.handle_trap(ctx, item, next_item.item)
+                elif ItemCategory.FILLER in item.item_categories:
+                    val = await self.handle_filler(ctx, item, next_item.item)
+                else:
+                    continue
+            except Exception as e:
+                print(
+                    f"Error on {next_item=}, index {num_receieved_items + i}, {item=}\n{e}"
+                )
+                pass
 
             await bizhawk.write(
                 ctx.bizhawk_ctx,
@@ -462,7 +471,7 @@ class PokemonRangerSOA(BizHawkClient):
                     *val,
                     (
                         data.ram_addresses["RECEIVED_ITEM_ADDRESS"].first,
-                        (num_receieved_items + 1).to_bytes(3, "little"),
+                        (num_receieved_items + 1 + i).to_bytes(3, "little"),
                         "ARM9 System Bus",
                     ),
                 ],
@@ -739,10 +748,11 @@ class PokemonRangerSOA(BizHawkClient):
         return writes
 
     async def handle_give_field_move(
-        self, ctx: "BizHawkClientContext", item: ItemData, item_id: int
+        self, ctx: "BizHawkClientContext", item: ItemData, item_id: int, received=None
     ):
         writes = []
-        received = sum(1 for it in ctx.items_received if it.item == item_id)
+        if received is None:
+            received = sum(1 for it in ctx.items_received if it.item == item_id)
 
         field_move = item.item_id % 100  # technically correct ...
         levels = ctx.slot_data["field_move_stages"].get(str(field_move), None)
@@ -822,7 +832,7 @@ class PokemonRangerSOA(BizHawkClient):
         """I hate needing to account for partners
         I also hate that I want to fk over the sea too
         """
-        for j in [0, 0xF0]:
+        for j in [0]:  # , 0xF0 , because this is too bugged
             max_to = [0xC2, 0xC2 - 0x18]
             for i in range(0, max_to[j != 0], 0x18):
                 if j == 0 and i == 0 and result[0][2] == 0xFF:
@@ -857,13 +867,24 @@ class PokemonRangerSOA(BizHawkClient):
         writes = [
             (data.ram_addresses["POKE_ID_TABLE_ADDRESS"].first + 2, [1], self.ram)
         ]
-        for i in range(0, len(ctx.items_received)):
-            next_item = ctx.items_received[i]
-            item = data.items[items.reverse_offset_item_value(next_item.item)]
 
-            if item.item_id == 1006:
-                self.item_info["vatonage"] = True
-            if ItemCategory.FIELD_MOVE in item.item_categories:
-                writes += await self.handle_give_field_move(ctx, item, next_item.item)
+        field_moves = {}
+        for i in range(0, len(ctx.items_received)):
+            try:
+                next_item = ctx.items_received[i]
+                item = data.items[items.reverse_offset_item_value(next_item.item)]
+
+                if item.item_id == 1006:
+                    self.item_info["vatonage"] = True
+                if ItemCategory.FIELD_MOVE in item.item_categories:
+                    print(i, item, field_moves)
+                    field_id = field_moves.get(item.item_id, 0) + 1
+                    writes += await self.handle_give_field_move(
+                        ctx, item, next_item.item, received=field_id
+                    )
+                    field_moves[item.item_id] = field_id
+            except Exception as e:
+                print("rom startup error at", i, e)
+                continue
 
         await bizhawk.write(ctx.bizhawk_ctx, writes)

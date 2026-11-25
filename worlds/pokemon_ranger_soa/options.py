@@ -566,6 +566,7 @@ class BlacklistRandomMons(OptionDict):
             ]
 
     def get_blacklist(self, encounter_type: str) -> list[int]:
+        """returns a list of browser ids"""
         if encounter_type not in {"wild", "static", "partner"}:
             raise ValueError(f"Unknown blacklist type: {encounter_type}")
 
@@ -669,6 +670,27 @@ class OptionalPatches(OptionSet):
     ]
 
 
+AUTO_TEXT_OPTIONS = ["auto_advance", "auto_close"]
+
+
+class AutoTextPatch(OptionCounter):
+    """
+    A patch that automatically advances textboxes and closes them
+    even without any input. Still allows manually advancing for faster.
+    Leave both at -1 to not use this patch.
+    0 is the minimal value, instantly advancing and closing text,
+    255 is the maximum allowed
+
+    a value of 160 is around ~1.5 seconds (rough estimate)
+    If one of the two is -1 it will be set to the max instead.
+    """
+
+    min = -1
+    max = 0xFF
+    valid_keys = frozenset(AUTO_TEXT_OPTIONS)
+    default = {op: -1 for op in AUTO_TEXT_OPTIONS}
+
+
 @dataclass
 class PokemonRSOAOptions(PerGameCommonOptions):
     goals: Goals
@@ -703,6 +725,7 @@ class PokemonRSOAOptions(PerGameCommonOptions):
     trap_distribution: TrapDistribution
 
     optional_patches: OptionalPatches
+    auto_text_patch: AutoTextPatch
 
     def get_rule_num(self):
         return self.mission_clear_target.value
@@ -772,6 +795,15 @@ class PokemonRSOAOptions(PerGameCommonOptions):
                     f"Player {player_name} has set all trap distribution off. Turning traps off"
                 )
 
+        count = sum([self.auto_text_patch[op] != -1 for op in AUTO_TEXT_OPTIONS])
+        if count not in [0, len(AUTO_TEXT_OPTIONS)]:
+            for option in AUTO_TEXT_OPTIONS:
+                if self.auto_text_patch[option] == -1:
+                    self.auto_text_patch.value[option] = self.auto_text_patch.max
+                    logging.warning(
+                        f"Player {player_name}'s {option} has been defaulted to maximum"
+                    )
+
 
 OPTION_GROUPS = [
     OptionGroup(
@@ -814,6 +846,7 @@ OPTION_GROUPS = [
         "Optional patches",
         [
             OptionalPatches,
+            AutoTextPatch,
         ],
     ),
 ]
