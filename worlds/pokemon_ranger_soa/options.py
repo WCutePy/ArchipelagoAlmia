@@ -249,6 +249,7 @@ class FieldMoveItem(Choice):
 
     option_vanilla = 0
     option_item = 1
+    option_item_exclude_fly = 2
 
     default = option_vanilla
 

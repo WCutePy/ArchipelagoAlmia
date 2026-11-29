@@ -1173,12 +1173,13 @@ def set_mission_6_rules(world: PokemonRSOA):
 
 
 def set_mission_7_rules(world: PokemonRSOA):
-    # all_maps = MonSelect.get_rules_scope(world, world.options)
+    all_maps = MonSelect.get_rules_scope(world, world.options)
+    done_with_mission_6 = Has(get_mission_event(6))
 
     for i in [0, 1, 4, 5, 6, 8, 9, 10]:
         world.set_rule(
             get_pokemon_instance(world, "m015_004", i),
-            Has(get_mission_event(6)),
+            done_with_mission_6,
         )
 
     for map_name, i in [
@@ -1190,27 +1191,23 @@ def set_mission_7_rules(world: PokemonRSOA):
         ("m003_001", 3),
         ("m001_001", 2),
     ]:
-        world.set_rule(
-            get_pokemon_instance(world, map_name, i), Has(get_mission_event(6))
-        )
+        world.set_rule(get_pokemon_instance(world, map_name, i), done_with_mission_6)
 
     if world.options.capture_card_sanity:
         for loc in [data.locations["QUEST_06"].label, get_quest_event(6)]:
             world.set_rule(
                 get_location(world, loc),
-                Has(get_mission_event(6))
+                done_with_mission_6
                 & Has(data.species[44].event_can_capture(form=133))
                 & CanReachLocation(data.species[44].location_capture_name),
             )
 
-    world.set_rule(
-        get_pokemon_instance(world, "m009_009", 2), Has(get_mission_event(6))
-    )
+    world.set_rule(get_pokemon_instance(world, "m009_009", 2), done_with_mission_6)
     if world.options.capture_card_sanity:
         for loc in [data.locations["QUEST_07"].label, get_quest_event(7)]:
             world.set_rule(
                 get_location(world, loc),
-                Has(get_mission_event(6))
+                done_with_mission_6
                 & Has(data.species[109].event_can_capture(form=195))
                 & CanReachLocation(data.species[109].location_capture_name),
             )
@@ -1218,36 +1215,34 @@ def set_mission_7_rules(world: PokemonRSOA):
         for loc in [data.locations["QUEST_09"].label, get_quest_event(9)]:
             world.set_rule(
                 get_location(world, loc),
-                Has(get_mission_event(6))
+                done_with_mission_6
                 & Has(data.species[114].event_can_capture(form=22))
                 & CanReachLocation(data.species[114].location_capture_name),
             )
 
     world.set_rule(
         get_entrance(world, PInstanceEvent.TURTWIG.event_name),
-        Has(get_mission_event(6)),
+        done_with_mission_6,
     )
     if world.options.partner_sanity:
         for loc in [data.locations["QUEST_45"].label, get_quest_event(45)]:
-            world.set_rule(get_location(world, loc), Has(get_mission_event(6)))
+            world.set_rule(get_location(world, loc), done_with_mission_6)
 
     world.set_rule(
         get_entrance(world, PInstanceEvent.CROAGUNK.event_name),
-        Has(get_mission_event(6)),
+        done_with_mission_6,
     )
 
-    world.set_rule(
-        get_pokemon_instance(world, "m001_011", 5), Has(get_mission_event(6))
-    )
+    world.set_rule(get_pokemon_instance(world, "m001_011", 5), done_with_mission_6)
 
     world.set_rule(
         get_entrance(world, PInstanceEvent.CARNIVINE_2.event_name),
-        Has(get_mission_event(6)),
+        done_with_mission_6,
     )
     for loc in [data.locations["MISSION_07"].label, get_mission_event(7)]:
         world.set_rule(
             get_location(world, loc),
-            Has(get_mission_event(6)),  # add strength check?
+            done_with_mission_6,  # add strength check?
         )
 
 
