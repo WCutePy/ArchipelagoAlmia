@@ -13,6 +13,7 @@ from .data import (
 )
 from .items import PokemonRSOAItem
 from .options import RandomizePokemonEncounters
+from .randomize import apply_randomized_pokemon
 
 if TYPE_CHECKING:
     from .world import PokemonRSOA
@@ -27,7 +28,7 @@ def create_event_location(
     event_loc_name: str,
     event_region: Region,
     event_item_name: Optional[str] = None,
-    show_spoiler: bool = False,  # todo switch
+    show_spoiler: bool = True,  # todo switch
     place_locked: bool = True,
 ) -> PokemonRSOALocation:
     if event_item_name is None:
@@ -158,7 +159,7 @@ def create_pokemon_locations(
     regions[region.name] = region
     regions["Overworld"].connect(region, "Browser")
 
-    full_map = MonSelect.get_rules_scope(world)
+    full_map = MonSelect.get_rules_scope(world, world.options)
     if world.options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
 
         for pokemon_id in world.capture_groups.get_ids_all:
@@ -313,6 +314,8 @@ def create_pokemon_locations(
         )
         world.capture_groups.missable.append(new_item)
 
+    apply_randomized_pokemon(world)
+
 
 def add_field_move_events(world, pool, region, party: Party = Party.DEFAULT):
     field_moves: Set[FieldMove] = set()
@@ -328,5 +331,8 @@ def add_field_move_events(world, pool, region, party: Party = Party.DEFAULT):
     field_moves: List[FieldMove] = sorted(field_moves)
     for field_move in field_moves:
         create_event_location(
-            world, field_move.event_can_use_field_move_party(party), region
+            world,
+            field_move.event_can_use_field_move_party(party),
+            region,
+            place_locked=True,
         )

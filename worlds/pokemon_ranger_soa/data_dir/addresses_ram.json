@@ -100,5 +100,10 @@
         "label": "CUR_SCENE",
         "address": ["0x0217B3F4"],
         "bit_length": 32
+    },
+    {
+        "label": "BROWSER_MENU_ENTRIES",
+        "address": ["0x02123618"],
+        "bit_length": null
     }
 ]

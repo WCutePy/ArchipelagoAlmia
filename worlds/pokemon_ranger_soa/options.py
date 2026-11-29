@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any, cast, Dict
 
 from BaseClasses import PlandoOptions
@@ -13,6 +13,7 @@ from Options import (
     OptionDict,
     OptionSet,
     OptionCounter,
+    Option,
 )
 from .data import data, QUESTS_TABLE
 from ..AutoWorld import World
@@ -649,6 +650,8 @@ class OptionalPatches(OptionSet):
         Only matters when playing with deathlink.
     - Early Staraptor
         Staraptor becomes available from the start of the game
+    - National Dex order
+        Sorts the browser in National Dex order
     """
 
     display_name = "Optional Patches"
@@ -660,6 +663,7 @@ class OptionalPatches(OptionSet):
         "Protect the Ranger Union HQ!",
         "Earlier save spots Altru Building",
         "Early Staraptor",
+        "National Dex order",
     ]
 
     default = [
@@ -667,6 +671,7 @@ class OptionalPatches(OptionSet):
         "Skip School",
         "Early Staraptor",
         "Protect the Ranger Union HQ!",
+        "National Dex order",
     ]
 
 
@@ -726,6 +731,16 @@ class PokemonRSOAOptions(PerGameCommonOptions):
 
     optional_patches: OptionalPatches
     auto_text_patch: AutoTextPatch
+
+    def __init__(self, **kwargs):
+        for f in fields(self):
+            if f.name in kwargs:
+                value = kwargs[f.name]
+                print(f.type)
+                if not isinstance(value, Option) and hasattr(f.type, "from_any"):
+                    value = f.type.from_any(value)
+
+                setattr(self, f.name, value)
 
     def get_rule_num(self):
         return self.mission_clear_target.value

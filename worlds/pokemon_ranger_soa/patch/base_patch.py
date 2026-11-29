@@ -1595,6 +1595,23 @@ def code_patch(
     for offset, instruction in overlay1_patches:
         struct.pack_into("<I", overlay1, offset, instruction)
 
+    print(slot_data.get("optional_patches"))
+    if "National Dex order" in slot_data.get("optional_patches", {}):
+        overlay_21 = bytearray(rom.arm9_overlays[21].data)
+
+        address = data.ram_addresses["BROWSER_MENU_ENTRIES"].first - 0x0211C9E0
+        copy = overlay_21[address : address + 270 * 12]
+        order = sorted([s for s in data.species.values()], key=lambda x: x.national_id)
+        for i, species in enumerate(order):
+            base = (species.browser_id - 1) * 12
+            base_new = i * 12
+
+            section = copy[base : base + 12]
+            section[:2] = species.national_id.to_bytes(2, "little")
+            overlay_21[address + base_new : address + base_new + 12] = section
+
+        rom.arm9_overlays[21].data = bytes(overlay_21)
+
     rom.arm9_overlays[1].data = bytes(overlay1)
 
     """set last cleared mission for the beach fanfare too"""

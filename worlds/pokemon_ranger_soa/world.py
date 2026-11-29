@@ -190,7 +190,7 @@ class PokemonRSOA(World):
     def generate_early(self) -> None:
         self.options.verify(self.player_name)
 
-        monselect = MonSelect(self)
+        monselect = MonSelect(self, self.options)
         self.modified_regions = copy.deepcopy(data.regions)
         for map_name, map_indexes in monselect.missable().items():
             for i in map_indexes:
@@ -432,9 +432,6 @@ class PokemonRSOA(World):
         randomized = False
 
         if self.options.randomize_partners != RandomizePartners.option_vanilla:
-            randomized = True
-        if self.options.randomize_pokemon != RandomizePokemonEncounters.option_vanilla:
-            apply_randomized_pokemon(self)
             randomized = True
 
         if self.options.randomize_pokemon_etc != RandomizePokemonEtc.option_vanilla:

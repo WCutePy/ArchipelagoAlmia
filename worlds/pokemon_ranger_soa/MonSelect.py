@@ -29,7 +29,7 @@ from .events import (
     PREvent,
     PInstanceEvent,
 )
-from .options import FieldMoveItem, RandomizePokemonEncounters
+from .options import FieldMoveItem, RandomizePokemonEncounters, PokemonRSOAOptions
 
 if TYPE_CHECKING:
     from .world import PokemonRSOA
@@ -154,6 +154,7 @@ def form_options_by_criteria(
 @dataclass
 class MonSelect:
     world: Optional[PokemonRSOA]
+    options: Optional[PokemonRSOAOptions]
     include: Dict[str, List] = field(default_factory=dict)
     exclude: Dict[str, List] = field(default_factory=dict)
     event_mon: List[PInstanceEvent] = field(default_factory=list)
@@ -290,7 +291,13 @@ class MonSelect:
         #     field_move
         # )
 
-    def missable(self) -> Dict[str, List[int]]:
+    def missable(
+        self, options: Optional[PokemonRSOAOptions] = None
+    ) -> Dict[str, List[int]]:
+        normal = False
+        if options is None:
+            normal = True
+            options = self.options
         include = {
             "m001_004": [0, 1],
             "m001_006": [0, 1],
@@ -304,18 +311,15 @@ class MonSelect:
             "m020_002": [*range(0, 13)],
             "m020_016": [0],
             "m015_002": [0, 1, 2, 3, 4],
-            "m038_019": [],  # can't get back to elevator shoot
+            "m038_019": [0, 1, 2],  # can't get back to elevator shoot
             "m038_018": [0],  # magmortar npc as wild
         }
 
-        if self.world.get_rule_num() == 6:
+        if options.get_rule_num() == 6:
             include |= {"m015_004": [0, 1, 4, 5, 6, 7, 8, 9, 10]}
 
-        if self.world.get_rule_num() >= 9:
-            if (
-                self.world.options.randomize_pokemon
-                != RandomizePokemonEncounters.option_vanilla
-            ):
+        if options.get_rule_num() >= 9:
+            if options.randomize_pokemon != RandomizePokemonEncounters.option_vanilla:
                 include["m022_001"] = [0, 8, 10]
 
         return include
@@ -398,7 +402,9 @@ class MonSelect:
         return include
 
     @classmethod
-    def get_rules_scope(cls, world: PokemonRSOA) -> MonSelect:
+    def get_rules_scope(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
         """
         Go through the rules to determine the currently
         applicable MonSelect instance
@@ -421,11 +427,11 @@ class MonSelect:
             15: cls.goal_mission_15,
             16: cls.goal_mission_16,
         }
-        monselect = goals[world.get_rule_num()](world)
+        monselect = goals[options.get_rule_num()](world, options)
         return monselect
 
     @classmethod
-    def goal_school(cls, world: PokemonRSOA) -> MonSelect:
+    def goal_school(cls, world: PokemonRSOA, options: PokemonRSOAOptions) -> MonSelect:
         """
         Goal: capture cutscene Tangrowth
 
@@ -445,6 +451,7 @@ class MonSelect:
         """
         m = MonSelect(
             world,
+            options,
             include={
                 "m001": [],
                 "m003": [],
@@ -469,19 +476,21 @@ class MonSelect:
 
         m.exclude["m001_002"] += [3, 4, 8, 11]  # TODO map limit
 
-        if world.options.get_skip_school():
+        if options.get_skip_school():
             m.event_mon = []
         return m
 
     @classmethod
-    def goal_marine_cave(cls, world: PokemonRSOA) -> MonSelect:
+    def goal_marine_cave(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
         """
 
         Unique Browser Captures: 57
         Browser Instances: 1
         Capture Instances: 56
         """
-        base = cls.goal_school(world)
+        base = cls.goal_school(world, options)
         base.include |= {
             "m005_001b": [],
             "m006": [],
@@ -489,8 +498,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_forest_fire(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_marine_cave(world)
+    def goal_forest_fire(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_marine_cave(world, options)
         base.include |= {
             "m009_002": [],
             "m009_001a": [],
@@ -507,8 +518,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_4(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_forest_fire(world)
+    def goal_mission_4(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_forest_fire(world, options)
         base.include |= {
             "m009_001b": [2, 3, 4, 8],  # rest is copied over
             "m009_008": [],
@@ -544,7 +557,7 @@ class MonSelect:
         # TODO map limit
         base.exclude["m010_003"] = [1, 7, 8, 9, 10, 12, 13, 14, 16, 17]
 
-        if world.options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
             base.exclude["m009_008"] = [
                 4,
                 5,
@@ -557,8 +570,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_5(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_4(world)
+    def goal_mission_5(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_4(world, options)
 
         base.include |= {
             "m011_001": [],
@@ -576,8 +591,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_6(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_5(world)
+    def goal_mission_6(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_5(world, options)
 
         base.include |= {
             "m015_001": [],
@@ -601,8 +618,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_7(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_6(world)
+    def goal_mission_7(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_6(world, options)
 
         base.exclude["m009_009"].remove(2)  # ambipom
 
@@ -624,8 +643,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_8(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_7(world)
+    def goal_mission_8(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_7(world, options)
 
         base.include |= {
             "m018_001": [1, 2],
@@ -666,8 +687,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_9(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_8(world)
+    def goal_mission_9(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_8(world, options)
 
         base.include |= {
             "m020_010": [0],
@@ -695,7 +718,7 @@ class MonSelect:
             "m023_016": [],
         }
 
-        if world.options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
             base.exclude["m023_010"] = []
             base.exclude["m023_016"] = []
             base.exclude["m009_008"].remove(4)
@@ -729,8 +752,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_10(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_9(world)
+    def goal_mission_10(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_9(world, options)
 
         base.include |= {
             "m023_014": [],
@@ -786,7 +811,7 @@ class MonSelect:
         del base.exclude["m009_009"]
         del base.exclude["m015_004"]
 
-        if world.options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
             base.exclude["m009_006"] = []
             base.exclude["m028_024"] = [0]
             base.exclude["m009_003"].append(11)
@@ -805,8 +830,8 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_11(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_10(world)
+    def goal_mission_11(cls, world, options: PokemonRSOAOptions) -> MonSelect:
+        base = cls.goal_mission_10(world, options)
 
         base.include |= {
             "m019_005": [],
@@ -827,7 +852,7 @@ class MonSelect:
         base.exclude["m019_003"].remove(0)
         del base.exclude["m019_001"]
 
-        if world.options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
             del base.exclude["m009_008"]
             base.exclude["m009_003"].remove(11)
 
@@ -845,8 +870,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_12(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_11(world)
+    def goal_mission_12(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_11(world, options)
 
         base.include |= {
             "m029_001": [],
@@ -871,8 +898,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_13(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_12(world)
+    def goal_mission_13(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_12(world, options)
 
         base.include |= {
             "m029_007": [0, 3, 5],
@@ -916,8 +945,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_14(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_13(world)
+    def goal_mission_14(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_13(world, options)
 
         base.include |= {
             "m032_001": [],
@@ -960,8 +991,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_15(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_14(world)
+    def goal_mission_15(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_14(world, options)
 
         base.include |= {}
 
@@ -978,8 +1011,10 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_mission_16(cls, world: PokemonRSOA) -> MonSelect:
-        base = cls.goal_mission_15(world)
+    def goal_mission_16(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_15(world, options)
 
         base.include |= {
             "m038_019": [],

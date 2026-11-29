@@ -104,7 +104,7 @@ def create_and_connect_regions(world: PokemonRSOA) -> Dict[str, Region]:
     connections: List[Tuple[str, str, str]] = []
 
     """Logic chain"""
-    full_map = MonSelect.get_rules_scope(world)
+    full_map = MonSelect.get_rules_scope(world, world.options)
 
     for region_name, region_data in world.modified_regions.items():
         if "DLC" in region_data.HUMAN_NAME or "CAPTURE_ARENA" in region_data.HUMAN_NAME:

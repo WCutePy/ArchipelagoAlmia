@@ -7,9 +7,12 @@ from typing import TYPE_CHECKING, Dict, Any, List, Optional
 
 from orjson import orjson
 
+from ..MonSelect import MonSelect
 from ..apnds.lz import compress, decompress
 from ..apnds.narc import Narc
 from ..apnds.rom import Rom
+from ..options import PokemonRSOAOptions
+from ..data import data
 
 if TYPE_CHECKING:
     from ..rom import PokemonRSOAPatch
@@ -18,7 +21,6 @@ if TYPE_CHECKING:
 def write_patch(
     prsoa_patch_instance: "PokemonRSOAPatch", opened_zipfile: zipfile.ZipFile
 ) -> None:
-
     if prsoa_patch_instance.world.modified_script_mons:
         opened_zipfile.writestr(
             "modified_script_mons.json",
@@ -230,9 +232,12 @@ def patch(
     prsoa_patch_instance: "PokemonRSOAPatch",
     files_dump: dict[str, bytes | bytearray],
 ) -> None:
-
     slot_data = orjson.loads(prsoa_patch_instance.get_file("slot_data.json"))
 
+    options = PokemonRSOAOptions(**slot_data)
+    rule_scope = MonSelect.get_rules_scope(None, options)
+    missables = rule_scope.missable()
+    species_wild = defaultdict(set)
     for file_name, file_data in prsoa_patch_instance.files.items():
         if not file_name.startswith("map/m"):
             continue
@@ -248,7 +253,40 @@ def patch(
             continue
         logging.warning(f"map data {map_data}")
 
-        data = {0x04: map_data.objects, 0x08: map_data.npcs, 0x09: map_data.pokemon}
-        add_map_base_patches(map_name, data, slot_data)
+        data_ = {0x04: map_data.objects, 0x08: map_data.npcs, 0x09: map_data.pokemon}
+        add_map_base_patches(map_name, data_, slot_data)
 
-        patch_map(rom, map_name, data)
+        patch_map(rom, map_name, data_)
+
+        map_base = int(map_name.split("_")[0].strip("m"))
+        for i, form_id in enumerate(map_data.pokemon):
+            if not rule_scope.instance_included(map_name, i) or i in missables.get(
+                map_name, []
+            ):
+                continue
+            species = data.form_id_to_species.get(form_id, None)
+
+            if species is None:
+                continue
+            species_wild[list(species.forms.keys())[0]].add(map_base)
+
+    if bool(slot_data.get("randomize_pokemon")):
+        overlay_21 = bytearray(rom.arm9_overlays[21].data)
+
+        address = data.ram_addresses["BROWSER_MENU_ENTRIES"].first - 0x0211C9E0
+
+        for i in range(270):
+            base = address + i * 12
+
+            form_id = int.from_bytes(overlay_21[base + 2 : base + 4], "little")
+            maps = species_wild.get(form_id, [])
+
+            map_bytes = bytearray(6)
+
+            for j in maps:
+                byte = j // 8
+                val = 1 << j % 8
+                map_bytes[byte] |= val
+
+            overlay_21[base + 4 : base + 10] = bytes(map_bytes)
+        rom.arm9_overlays[21].data = bytes(overlay_21)

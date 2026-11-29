@@ -1411,6 +1411,11 @@ def apply_randomized_pokemon(world: PokemonRSOA) -> None:
             f"Ocean party: {len(world.capture_groups.capture_ocean)} != {len(world.capture_groups.capture_ocean.items)}"
         )
 
+    if len(world.capture_groups.missable) != len(world.capture_groups.missable.items):
+        raise ValueError(
+            f"Default party: {len(world.capture_groups.missable)} != {len(world.capture_groups.missable.items)}"
+        )
+
     party = world.capture_groups.capture
 
     state_default = CollectionState(world.multiworld)
@@ -1429,53 +1434,20 @@ def apply_randomized_pokemon(world: PokemonRSOA) -> None:
         party.locations,
         party.items,
     ):
-        loc.item = item
+        loc.place_locked_item(item)
 
     party = world.capture_groups.capture_ocean
     for loc, item in zip(
         party.locations,
         party.items,
     ):
-        loc.item = item
-
-    # fill_restrictive(
-    #     world.multiworld,
-    #     state_default,
-    #     locations=party.locations,
-    #     item_pool=party.items,
-    #     single_player_placement=True,
-    #     swap=True,
-    #     name="Randomize Pokémon - Default",
-    # )
-    #
-    # if len(party.items) > 0:
-    #     for loc, item in zip(
-    #         party.locations,
-    #         party.items,
-    #     ):
-    #         loc.item = item
-
-    # party = world.capture_groups.capture_ocean
-    # if len(party) > 0:
-    #     state_ocean = CollectionState(world.multiworld)
-    #     state_ocean.prog_items[world.player]["fill_restrictive"] = 1
-    #     for item in my_progression_items:
-    #         state_ocean.collect(item, True)
-    #     fill_restrictive(
-    #         world.multiworld,
-    #         state_ocean,
-    #         locations=party.locations,
-    #         item_pool=party.items,
-    #         single_player_placement=True,
-    #         swap=True,
-    #         name="Randomize Pokémon - Ocean",
-    #     )
+        loc.place_locked_item(item)
 
     for loc, item in zip(
         world.capture_groups.missable.locations,
         world.capture_groups.missable.items,
     ):
-        loc.item = item
+        loc.place_locked_item(item)
 
     for cap_loc, browser_loc in world.capture_groups.browser_before_capture:
         cap_loc = world.multiworld.get_location(cap_loc.name, world.player)

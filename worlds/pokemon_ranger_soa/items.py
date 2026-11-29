@@ -336,7 +336,7 @@ def create_all_items(world: PokemonRSOA) -> List[Item]:
 
     number_of_unfilled_locations = len(
         world.multiworld.get_unfilled_locations(world.player)
-    ) - len(world.capture_groups)
+    )
     itempool: List[Item] = []
 
     itempool_full = lambda: number_of_unfilled_locations <= len(itempool)
