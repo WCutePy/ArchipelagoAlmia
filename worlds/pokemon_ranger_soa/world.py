@@ -177,6 +177,7 @@ class PokemonRSOA(World):
         self.included_browser_entries = set()
 
         self.capture_groups = CaptureGroups()
+        self.field_move_stages = {}
 
         self.exclude_field_moves = set()
         self.modified_partners = []
@@ -325,7 +326,7 @@ class PokemonRSOA(World):
         """field move item stages"""
         if self.options.field_move_item != FieldMoveItem.option_vanilla:
             if rule_num >= 0:
-                self.field_move_stages = {
+                self.field_move_stages |= {
                     FieldMoveCategory.CUT: [],
                 }
             if rule_num >= 2:

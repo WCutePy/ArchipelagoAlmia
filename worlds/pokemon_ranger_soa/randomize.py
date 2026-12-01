@@ -85,7 +85,7 @@ def early_place_random_partners(world: PokemonRSOA) -> None:
 
     allowed_partners = [
         i
-        for i in [*range(1, 267), 435, 436, 437]
+        for i in [*range(1, 271)]
         if i not in partner_blacklist and i not in additional_blacklist
     ]
     if len(partners) + len(starters) < 18:
@@ -310,7 +310,9 @@ def early_place_random_restricted(world: PokemonRSOA) -> Tuple[MonPlacer, ...]:
 
     maps.all_maps |= {
         "m009_001b": [2, 3, 4, 8],
-        "m009_008": [*range(0, 14)],
+        "m009_008": [
+            i for i in range(0, 14) if i not in [7]
+        ],  # has to be made missable because of m009_014
         "m009_011": [0, 1, 2, 3, 4],
         "m009_012": [1, 2],
     }

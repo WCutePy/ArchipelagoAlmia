@@ -5925,7 +5925,7 @@
     {
         "name": "Dialga",
         "label": "DIALGA",
-        "browser_id": 267,
+        "browser_id": 268,
         "national_id": 483,
         "forms": {
             "435": {
@@ -5954,7 +5954,7 @@
     {
         "name": "Palkia",
         "label": "PALKIA",
-        "browser_id": 268,
+        "browser_id": 269,
         "national_id": 484,
         "forms": {
             "436": {
@@ -5975,7 +5975,7 @@
     {
         "name": "Shaymin",
         "label": "SHAYMIN",
-        "browser_id": 269,
+        "browser_id": 270,
         "national_id": 492,
         "forms": {
             "437": {

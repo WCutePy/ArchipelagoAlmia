@@ -76,7 +76,7 @@ def _cmd_deathlink(self: "BizHawkClientCommandProcessor", percentage: int = "") 
     assert isinstance(handler, PokemonRangerSOA)
     new_value = not ("DeathLink" in self.ctx.tags)
     Utils.async_start(self.ctx.update_death_link(new_value))
-    if percentage is "":
+    if percentage == "":
         return
     percentage = int(percentage)
     if not 1 < percentage < 100:

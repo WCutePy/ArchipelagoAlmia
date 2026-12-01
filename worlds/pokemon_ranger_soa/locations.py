@@ -191,9 +191,7 @@ def create_pokemon_locations(
     capture_ocean_mons = len(world.capture_groups.capture_ocean)
 
     available_pool = [
-        i
-        for i in [*range(1, 267), 435, 436, 437]
-        if i not in world.blacklisted_captures
+        i for i in [*range(1, 271)] if i not in world.blacklisted_captures
     ]
 
     normal_include = []
