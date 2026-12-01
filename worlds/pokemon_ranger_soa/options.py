@@ -806,7 +806,7 @@ class PokemonRSOAOptions(PerGameCommonOptions):
                     trap not in self.trap_distribution
                     or self.trap_distribution[trap] > 0
                 ):
-                    continue
+                    break
             else:
                 self.trap_percentage.value = 0
                 logging.warning(
