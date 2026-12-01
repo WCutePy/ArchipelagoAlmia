@@ -318,9 +318,9 @@ class MonSelect:
         if options.get_rule_num() == 6:
             include |= {"m015_004": [0, 1, 4, 5, 6, 7, 8, 9, 10]}
 
-        if options.get_rule_num() >= 9:
-            if options.randomize_pokemon != RandomizePokemonEncounters.option_vanilla:
-                include["m022_001"] = [0, 8, 10]
+        if options.randomize_pokemon != RandomizePokemonEncounters.option_vanilla:
+            include["m009_008"] = [7]  # doesn't exist on m009_014
+            include["m022_001"] = [0, 8, 10]
 
         return include
 

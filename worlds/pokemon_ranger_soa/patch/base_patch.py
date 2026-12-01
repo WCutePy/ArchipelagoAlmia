@@ -1240,6 +1240,14 @@ def patch(
         (99, 0x4F38_00_10),
     ]
 
+    """Prevents a softlock that crashes the game by traversing back after 
+    using Crush 4 and having defeated the Cranidos"""
+    from ._data import EventRect016101
+
+    rom.files[f"/data/Script/field/eventrect/er016/EventRect016101.fsb"] = (
+        EventRect016101
+    )
+
     """mission 8"""
     """Entering the ship in vanilla does not allow you to leave until completed. 
     This is in the Archipelago still a preferred attribute. Depending on what is randomized, 
@@ -1252,8 +1260,8 @@ def patch(
         mods.EVENTRECT_PATCHES["EventRect001005"] += [
             #  PUSH 0		; @27 -> push 2
             (27, 0x00_02_00_10),
-            #  IS_EQ 		; @28 -> IS_LT
-            (28, 0x00_0D_00_16),
+            #  IS_EQ 		; @28 -> IS_GE
+            (28, 0x00_0F_00_16),
         ]
         mods.CHAPTER_PATCHES["c039"] += [
             # PUSH 1		; @16753 -> PUSH 2
@@ -1271,7 +1279,7 @@ def patch(
         mes[6] = (
             "[W:01][C:4]Archipelago[C:2][W:00]:[E]You can't continue yet![R]"
             "You need unlocks for the[E]following field moves:[R]"
-            "Tackle 2, Cut 2, Flash, ..."
+            "Tackle 2, Cut 2, Flash,[E]Electrify 2 and Crush 2"
         )
 
     # """mission 9"""
@@ -1507,17 +1515,20 @@ def code_patch(
         """
         arm9_patches += [
             # these patch in that the delay is automatically loaded in
-            (0x9D98, 0xEA_00_8A_FF),  # b SysCallDisableAutoAdvanceText
-            #
-            (0x2C99C, 0xE1_A0_40_01),  # mov r4, r1
-            (0x2C9A0, 0xE3_A0_10_01),  # mov r1, #0x1
-            (0x2C9A4, 0xE5_80_10_58),  # str r1,[r0,#0x58]
-            (0x2C9A8, 0xE5_80_10_64),  # str r1,[r0,#0x64]
-            (0x2C9AC, 0xE3_A0_10_00 | advance_delay),  # mov r1, #0x??
-            (0x2C9B0, 0xE5_80_10_5C),  # str r1,[r0,#0x5c]
-            (0x2C9B4, 0xE3_A0_10_00 | close_delay),  # mov r1, #0x??
-            (0x2C9B8, 0xE5_80_10_68),  # str r1,[r0,#0x68]
-            (0x2C9BC, 0xEA_FF_74_F6),  # b LAB_02009d9c
+            (0x2C898, 0xEB_00_00_3F),  # bl SysCallDisableAutoAdvanceText
+            (0x31064, 0xEB_FF_EE_4D),  # bl SysCallDisableAutoAdvanceText
+            (0x31560, 0xEB_FF_ED_0E),  # bl SysCallDisableAutoAdvanceText
+            #  --- auto close and auto delay
+            (0x2C99C, 0xE5_90_04_90),  # ldr r0,[r0,#0x490]=>DAT_e3a0d791
+            (0x2C9A0, 0xE3_A0_40_01),  # mov r4, #0x1
+            (0x2C9A4, 0xE5_80_40_58),  # str r4,[r0,#0x58]
+            (0x2C9A8, 0xE5_80_40_64),  # str r4,[r0,#0x64]
+            (0x2C9AC, 0xE3_A0_40_00 | advance_delay),  # mov r4, #0x??
+            (0x2C9B0, 0xE5_80_40_5C),  # str r4,[r0,#0x5c]
+            (0x2C9B4, 0xE3_A0_40_00 | close_delay),  # mov r4, #0x??
+            (0x2C9B8, 0xE5_80_40_68),  # str r4,[r0,#0x68]
+            (0x2C9BC, 0xE1_2F_FF_1E),  # bx lr
+            #  ---
             # these patch in that with a delay you can still advance manually
             # makes use of the space freed in enableautoadvance and disableautoadvance
             (0xA190, 0xEB_00_02_24),  # bl EnableAutoAdvanceTextWithDelay

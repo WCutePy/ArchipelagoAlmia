@@ -1,10 +1,11 @@
 from collections import Counter
 from typing import TYPE_CHECKING, Optional, Dict, Set, Tuple, List, Any
 
+import Utils
 import worlds._bizhawk as bizhawk
+from MultiServer import mark_raw
 from NetUtils import ClientStatus
 from worlds._bizhawk.client import BizHawkClient
-from . import items
 from .data import (
     data,
     ItemData,
@@ -27,7 +28,10 @@ from .options import (
 )
 
 if TYPE_CHECKING:
-    from worlds._bizhawk.context import BizHawkClientContext
+    from worlds._bizhawk.context import (
+        BizHawkClientContext,
+        BizHawkClientCommandProcessor,
+    )
 
 RECEIVED_ITEM_ADDRESS = data.ram_addresses["RECEIVED_ITEM_ADDRESS"]
 NOP_INSTRUCTION_BYTES = bytes.fromhex("0000A0E3")
@@ -42,6 +46,79 @@ EMPTY SAVE LOCATIONS I USE
 """
 
 
+def get_field_move_levels(
+    ctx: "BizHawkClientContext", item_id: int, received=None
+) -> Tuple[int, int]:
+    field_move = item_id % 100
+    if received is None:
+        received = sum(1 for it in ctx.items_received if it.item == item_id)
+    if received == 0:
+        return 0, 0
+
+    levels = ctx.slot_data["field_move_stages"].get(str(field_move), None)
+    if levels is None or received > len(levels):
+        min_level = 0
+        max_level = 5
+    else:
+        if received == 1:
+            min_level = 0
+        else:
+            min_level = levels[received - 2]
+        max_level = levels[received - 1]
+    return min_level, max_level
+
+
+def _cmd_deathlink(self: "BizHawkClientCommandProcessor", percentage: int = "") -> None:
+    """Toggles deathlink for the current game.
+    Can be given a percentage to set death_link_damage
+    """
+    handler: PokemonRangerSOA = self.ctx.client_handler
+    assert isinstance(handler, PokemonRangerSOA)
+    new_value = not ("DeathLink" in self.ctx.tags)
+    Utils.async_start(self.ctx.update_death_link(new_value))
+    if percentage is "":
+        return
+    percentage = int(percentage)
+    if not 1 < percentage < 100:
+        self.output(f"A percentage between 1 and 100 must be given")
+        return
+    handler.death_link_damage = percentage
+    self.output(f"Death link damage set to {percentage}%")
+
+
+def _cmd_set_auto_speed(
+    self: "BizHawkClientCommandProcessor", scroll: int, close: int
+) -> None:
+    """Sets the auto scroll and auto close speeds if enabled.
+    Values reset to YAML on ROM reload.
+    Values between 0 and 255
+    """
+    handler: PokemonRangerSOA = self.ctx.client_handler
+    assert isinstance(handler, PokemonRangerSOA)
+    print(self.ctx)
+    print(self.ctx.slot_data)
+
+    if all(v == -1 for v in self.ctx.slot_data.get("auto_text_patch", {}).values()):
+        self.output(
+            f"Auto scroll has been deactivated by the YAML.\nIt can not be enabled"
+        )
+    scroll = int(scroll)
+    if not 0 <= scroll <= 255:
+        self.output(f"scroll needs to be an integer between 0 and 255")
+    close = int(close)
+    if not 0 <= close <= 255:
+        self.output(f"close needs to be an integer between 0 and 255")
+
+    Utils.async_start(
+        bizhawk.write(
+            self.ctx.bizhawk_ctx,
+            [(0x0202C9AC, [scroll], handler.ram), (0x0202C9B4, [close], handler.ram)],
+        )
+    )
+
+    self.output(f"Scroll set to {scroll}, Close set to {close}")
+
+
 class PokemonRangerSOA(BizHawkClient):
     game = "Pokemon Ranger Shadows of Almia"
     system = "NDS"
@@ -51,6 +128,7 @@ class PokemonRangerSOA(BizHawkClient):
 
     local_checked_locations: Set[int]
 
+    death_link_damage: int
     death_counter: Optional[int]
     previous_death_link: float
     ignore_next_death_link: int
@@ -69,6 +147,7 @@ class PokemonRangerSOA(BizHawkClient):
 
     def initialize_client(self):
         self.local_checked_locations = set()
+        self.death_link_damage = 0
         self.death_counter = None
         self.previous_death_link = 0
         self.ignore_next_death_link = 0
@@ -285,6 +364,23 @@ class PokemonRangerSOA(BizHawkClient):
             print(e)
             pass
 
+    def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
+        if cmd == "Connected":
+            ctx.command_processor.commands["deathlink"] = _cmd_deathlink
+            ctx.command_processor.commands["set_auto_speed"] = _cmd_set_auto_speed
+
+            """sure this works for now, but annoying with unstable connection"""
+            if (
+                ctx.slot_data.get("death_link", PokemonRSOADeathLink.option_false)
+                != PokemonRSOADeathLink.option_false
+            ):
+                Utils.async_start(ctx.update_death_link(True))
+                self.previous_death_link = ctx.last_death_link
+                self.death_link_damage = ctx.slot_data.get("death_link_damage", 20)
+                ctx.command_processor.output(
+                    f"Death link damage set to {self.death_link_damage}%"
+                )
+
     async def handle_tracker_info(
         self, ctx: "BizHawkClientContext", guards: Dict[str, Tuple[int, bytes, str]]
     ) -> None:
@@ -294,15 +390,8 @@ class PokemonRangerSOA(BizHawkClient):
     async def handle_death_link(
         self, ctx: "BizHawkClientContext", guards: Dict[str, Tuple[int, bytes, str]]
     ) -> None:
-        if (
-            ctx.slot_data.get("death_link", PokemonRSOADeathLink.option_false)
-            == PokemonRSOADeathLink.option_false
-        ):
-            return
-
         if "DeathLink" not in ctx.tags:
-            await ctx.update_death_link(True)
-            self.previous_death_link = ctx.last_death_link
+            return
 
         read_result = await bizhawk.read(
             ctx.bizhawk_ctx,
@@ -411,8 +500,7 @@ class PokemonRangerSOA(BizHawkClient):
 
         self.previous_death_link = ctx.last_death_link
 
-        death_link_damage = ctx.slot_data["death_link_damage"]
-        new_hp = max(0, current_hp - max(1, int(max_hp * death_link_damage / 100)))
+        new_hp = max(0, current_hp - max(1, int(max_hp * self.death_link_damage / 100)))
         base_write = [(hp_address, [new_hp], self.ram)]
         guard = []
         if game_state == GameStateEnum.BATTLE:
@@ -442,7 +530,7 @@ class PokemonRangerSOA(BizHawkClient):
             val = []
             item = ""
             try:
-                item = data.items[items.reverse_offset_item_value(next_item.item)]
+                item = data.items[next_item.item]
                 if ItemCategory.STYLER_UPGRADE in item.item_categories:
                     val = await self.handle_styler_upgrade(ctx, item, next_item.item)
                 elif ItemCategory.PLAYER_ATTRIBUTES in item.item_categories:
@@ -515,10 +603,7 @@ class PokemonRangerSOA(BizHawkClient):
             if all_item.item == item_id:
                 level_from_inventory += 1
                 continue
-            elif (
-                data.items[items.reverse_offset_item_value(all_item.item)].label
-                == "Supreme Defense"
-            ):
+            elif data.items[all_item.item].label == "Supreme Defense":
                 defense = True
         level_from_inventory = min(level_from_inventory, item.copies)
         if level_from_inventory < 2:
@@ -623,11 +708,10 @@ class PokemonRangerSOA(BizHawkClient):
                     self.ram,
                 )
             ]
-
-        increment = int(
-            ctx.slot_data["level_up_max"] / ctx.slot_data["level_up_percent"]
+        increment = (
+            ctx.slot_data["level_up_max"] * ctx.slot_data["level_up_percent"] / 100
         )
-        level = min(1 + (increment * count), 99)
+        level = min(1 + int(increment * count), 99)
 
         writes = []
         level_up_item = ctx.slot_data["level_up_item"]
@@ -672,10 +756,13 @@ class PokemonRangerSOA(BizHawkClient):
             if data.styler_levels[prev_level][0] == max_hp and self.has_energy_plus:
                 increase += 5
 
+            max_hp = min(max_hp + increase, 199)
+            current_hp = min(current_hp + increase, max_hp)
+
             writes += [
                 (
                     data.ram_addresses["CURRENT_HEALTH"].first,
-                    bytes([current_hp + increase, max_hp + increase]),
+                    bytes([current_hp, max_hp]),
                     self.ram,
                 ),
             ]
@@ -685,7 +772,7 @@ class PokemonRangerSOA(BizHawkClient):
     async def handle_give_partner_pokemon(
         self, ctx: "BizHawkClientContext", item: ItemData, item_id: int
     ):
-        form_id = items.reverse_offset_item_value(item.item_id - ItemBase.PARTNER)
+        form_id = item.item_id - ItemBase.PARTNER
 
         mapping = {
             164: 1,
@@ -751,20 +838,36 @@ class PokemonRangerSOA(BizHawkClient):
         self, ctx: "BizHawkClientContext", item: ItemData, item_id: int, received=None
     ):
         writes = []
-        if received is None:
-            received = sum(1 for it in ctx.items_received if it.item == item_id)
 
-        field_move = item.item_id % 100  # technically correct ...
-        levels = ctx.slot_data["field_move_stages"].get(str(field_move), None)
-        if levels is None or received > len(levels):
-            min_level = 0
-            max_level = 5
-        else:
-            if received == 1:
-                min_level = 0
+        min_level, max_level = get_field_move_levels(ctx, item.item_id, received)
+
+        field_move = item.item_id % 100
+
+        ship_test = [1, 2, 4, 5, 15]
+        if field_move in ship_test:
+            for i in ship_test:
+                i_min, i_max = get_field_move_levels(
+                    ctx, i + ItemBase.FIELD_MOVE, received
+                )
+
+                if i == 15:
+                    if i_max > 0:
+                        continue
+                if i_max < 2:
+                    break
             else:
-                min_level = levels[received - 2]
-            max_level = levels[received - 1]
+                await bizhawk.guarded_write(
+                    ctx.bizhawk_ctx,
+                    [(data.ram_addresses["EVENT_VARS_19"].first, [1], self.ram)],
+                    [(data.ram_addresses["EVENT_VARS_19"].first, [0], self.ram)],
+                )
+        elif field_move == 17:
+            await bizhawk.guarded_write(
+                ctx.bizhawk_ctx,
+                [(data.ram_addresses["EVENT_VARS_19"].first + 4 * 2, [1], self.ram)],
+                [(data.ram_addresses["EVENT_VARS_19"].first + 4 * 2, [0], self.ram)],
+            )
+
         for pok in data.species.values():
             if pok.field_move.category != field_move:
                 continue
@@ -822,7 +925,8 @@ class PokemonRangerSOA(BizHawkClient):
                 (data.ram_addresses["GAME_STATE"].first, 0x1, self.ram),
             ],
         )
-        if result[2][0] == GameStateEnum.PARTY_SCREEN:
+        game_state = result[2][0]
+        if game_state == GameStateEnum.PARTY_SCREEN:
             """sadly can't give the pokemon in this screen"""
             return []
         new_bytes = form_id.to_bytes(2, "little")
@@ -872,12 +976,11 @@ class PokemonRangerSOA(BizHawkClient):
         for i in range(0, len(ctx.items_received)):
             try:
                 next_item = ctx.items_received[i]
-                item = data.items[items.reverse_offset_item_value(next_item.item)]
+                item = data.items[next_item.item]
 
                 if item.item_id == 1006:
                     self.item_info["vatonage"] = True
                 if ItemCategory.FIELD_MOVE in item.item_categories:
-                    print(i, item, field_moves)
                     field_id = field_moves.get(item.item_id, 0) + 1
                     writes += await self.handle_give_field_move(
                         ctx, item, next_item.item, received=field_id

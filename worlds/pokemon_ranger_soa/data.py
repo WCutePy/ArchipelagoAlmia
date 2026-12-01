@@ -25,7 +25,7 @@ VANILLA_PARTNERS_FORMS_UNLOCK_ORDER = (
     #
     164,  # chimchar
     167,  # piplup
-    152,  # snorunt
+    226,  # snover
     99,  # sneasel
     92,  # misdreavus
     #
@@ -450,6 +450,7 @@ def location_category_to_id(base_number: int, category: str):
 
 class ItemBase:
     PARTNER = 100
+    FIELD_MOVE = 10000
     PARTY_REPLACE = 16000
     FREE_MON = 20000
 

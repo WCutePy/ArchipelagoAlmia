@@ -103,7 +103,14 @@
     },
     {
         "label": "BROWSER_MENU_ENTRIES",
-        "address": ["0x02123618"],
+        "address": [
+            "0x02123618"
+        ],
+        "bit_length": null
+    },
+    {
+        "label": "EVENT_VARS_19",
+        "address": ["0x0210C150"],
         "bit_length": null
     }
 ]

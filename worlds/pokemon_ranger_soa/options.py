@@ -295,6 +295,8 @@ class PokemonRSOADeathLink(Choice):
     true_max_energy_on_death will reset your energy to its maximum after dying,
     either by Death Link or normally. This options aims to offset a
     difficult death spiral by saving somewhere on 1 energy.
+
+    Can be toggled via in-game console command "/deathlink".
     """
 
     display_name = "Death Link"
@@ -687,7 +689,7 @@ class AutoTextPatch(OptionCounter):
     0 is the minimal value, instantly advancing and closing text,
     255 is the maximum allowed
 
-    a value of 160 is around ~1.5 seconds (rough estimate)
+    a value of 160 is around ~5 seconds (rough estimate at normal speed)
     If one of the two is -1 it will be set to the max instead.
     """
 

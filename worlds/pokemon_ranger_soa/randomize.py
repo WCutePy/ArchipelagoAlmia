@@ -129,7 +129,7 @@ def early_place_random_partners(world: PokemonRSOA) -> None:
 
     # cranidos
     place_npc(world, ("m008_006", 6), 315)
-    place_npc(world, ("m016_003", 1), 315)
+    place_npc(world, ("m009_002", 9), 315)
     PInstanceEvent.CRANIDOS.form_id = partners[1]
 
     # turtwig
@@ -1561,6 +1561,39 @@ def apply_manually_fixed_pokemon(world: PokemonRSOA) -> None:
     }
     copy_over_map_pokemon(world, "m009_002", "m009_002", m009_002_to_m009_002)
 
+    m009_001a_to_m009_001b = {
+        0: 0,
+        1: 1,
+        7: 2,
+        5: 3,
+        6: 4,
+        9: 5,
+    }
+    copy_over_map_pokemon(world, "m009_001a", "m009_001b", m009_001a_to_m009_001b)
+
+    copy_over_map_pokemon(world, "m009_008", "m009_013")
+    m009_008_to_m009_014 = {
+        0: 0,
+        1: 1,
+        2: 2,
+        3: 3,
+        4: 4,
+        5: 5,
+        6: 6,
+        7: 8,
+        8: 9,
+        9: 10,
+        10: 11,
+        11: 12,
+        12: 13,
+    }
+    #  7 should be made missable for m009_008 because of this!!!
+    copy_over_map_pokemon(
+        world, "m009_008", "m009_014", m009_008_to_m009_014
+    )  # UNKNOWN WHEN
+    copy_over_map_pokemon(world, "m009_008", "m009_015")
+    copy_over_map_pokemon(world, "m009_008", "m009_016")
+
     #  TODO, max size
     #  surely 9 species is enough
     m010_003_to_m010_003 = {
@@ -1581,16 +1614,6 @@ def apply_manually_fixed_pokemon(world: PokemonRSOA) -> None:
         13: 5,
     }
     copy_over_map_pokemon(world, "m010_003", "m010_003", m010_003_to_m010_003)
-
-    m009_001a_to_m009_001b = {
-        0: 0,
-        1: 1,
-        7: 2,
-        5: 3,
-        6: 4,
-        9: 5,
-    }
-    copy_over_map_pokemon(world, "m009_001a", "m009_001b", m009_001a_to_m009_001b)
 
     #  since they already swapped things I need to confirm
     #  if the two bidoofs match in position or need to swap.
@@ -1639,6 +1662,9 @@ def apply_manually_fixed_pokemon(world: PokemonRSOA) -> None:
 
         copy_over_spawn_to_npc(world, "m020_007", 1, "m019_002", 17)
         copy_over_spawn_to_npc(world, "m020_007", 1, "m018_004", 1)
+
+        copy_over_spawn_to_npc(world, "m020_011", 0, "m020_011", 4)
+        copy_over_spawn_to_npc(world, "m020_011", 1, "m020_011", 5)
 
         #  made the npcs somewhat the same as the mons that appear in the actual map,
         #  as these are the Pokémon that should be running away in m8 cutscene

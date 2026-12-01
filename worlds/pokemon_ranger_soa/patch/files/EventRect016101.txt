@@ -1,0 +1,39 @@
+
+evententer:
+	PUSHSTRING 0		; @8
+	SYSCALL 0, 3, 1		;debug_printf @9
+	SYSCALL 2, 155, 0		;getchapter @10
+	PUSHRESULT 		; @11
+	PUSH 33		; @12
+	IS_EQ 		; @13
+	JZ loc_18		; @14
+	PUSH 0  ;
+	SYSCALL 2, 131, 1 ;  get_event_variable
+	PUSHRESULT 		; @11
+	PUSH 3		; @12
+	IS_GT 		; @13
+	JZ loc_18		; @14
+	PUSH 0		; @15
+	PUSHSTRING 23		; @16
+	SYSCALL 14, 1, 2		;sc14_unk_0x0001 @17
+
+loc_18:
+	PUSH 0		; @18
+	RETURN 1, 2		; @19
+
+eventleave:
+	PUSHSTRING 35		; @20
+	SYSCALL 0, 3, 1		;debug_printf @21
+	PUSH 0		; @22
+	RETURN 1, 2		; @23
+
+;Functions:
+.func evententer
+.func eventleave
+
+;Symbols:
+
+;Strings:
+.asciiz "EventRectEnter 016101\0a"		;23
+.asciiz "c033Lock_yy"		;35
+.asciiz "EventRectLeave 009003\0a"		;58

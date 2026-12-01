@@ -43,21 +43,7 @@ class PokemonRSOAItem(Item):
         if code is None:
             self.tags = (ItemCategory.EVENT,)
         else:
-            self.tags = data.items[reverse_offset_item_value(code)].item_categories
-
-
-def offset_item_value(item_value: int) -> int:
-    """
-    Returns the AP item id (code) for a given item value
-    """
-    return item_value + BASE_OFFSET
-
-
-def reverse_offset_item_value(item_id: int) -> int:
-    """
-    Returns the item value for a given AP item id (code)
-    """
-    return item_id - BASE_OFFSET
+            self.tags = data.items[code].item_categories
 
 
 def create_item_label_to_code_map() -> Dict[str, int]:
@@ -66,7 +52,7 @@ def create_item_label_to_code_map() -> Dict[str, int]:
     """
     label_to_code_map: Dict[str, int] = {}
     for item_value, attributes in data.items.items():
-        label_to_code_map[attributes.label] = offset_item_value(item_value)
+        label_to_code_map[attributes.label] = item_value
 
     return label_to_code_map
 
@@ -75,15 +61,14 @@ def get_item_classification(item_code: int) -> ItemClassification:
     """
     Returns the item classification for a given AP item id (code)
     """
-    return data.items[reverse_offset_item_value(item_code)].classification
+    return data.items[item_code].classification
 
 
 def create_item_with_correct_classification(
     world: PokemonRSOA, name: str
 ) -> PokemonRSOAItem:
     item_id = world.item_name_to_id[name]
-    offset_id = reverse_offset_item_value(item_id)
-    classification = data.items[offset_id].classification
+    classification = data.items[item_id].classification
 
     return PokemonRSOAItem(name, classification, item_id, world.player)
 
