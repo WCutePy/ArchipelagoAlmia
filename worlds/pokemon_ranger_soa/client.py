@@ -643,7 +643,7 @@ class PokemonRangerSOA(BizHawkClient):
                 ),
                 (
                     data.ram_addresses["MAX_HEALTH"].first,
-                    bytes([max_hp + 5]),
+                    bytes([min(max_hp + 5, 199)]),
                     "ARM9 System Bus",
                 ),
             ]
@@ -747,14 +747,12 @@ class PokemonRangerSOA(BizHawkClient):
             if count == 1:
                 prev_level = 1
             else:
-                prev_level = min(1 + (increment * (count - 1)), 99)
+                prev_level = min(1 + int(increment * (count - 1)), 99)
 
             current_hp = read_result[0][0]
             max_hp = read_result[0][1]
 
             increase = data.styler_levels[level][0] - data.styler_levels[prev_level][0]
-            if data.styler_levels[prev_level][0] == max_hp and self.has_energy_plus:
-                increase += 5
 
             max_hp = min(max_hp + increase, 199)
             current_hp = min(current_hp + increase, max_hp)

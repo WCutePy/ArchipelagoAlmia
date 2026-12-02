@@ -112,6 +112,8 @@ class ScriptMods:
     FIELD_MAP_PATCHES: defaultdict[Any, list]
     AREA_PATCHES: defaultdict[Any, list]
     EVENTRECT_PATCHES: defaultdict[Any, list]
+    NPC_PATCHES: defaultdict[Any, list]
+    SYSTEM_PATCHES: defaultdict[Any, list]
     EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
 
 
@@ -994,9 +996,22 @@ def patch_auto_advance_auto_close(rom, mods: ScriptMods, slot_data):
     #  system	PUSH 60		; @1580
     # 	SYSCALL 2, 32, 1		;set_auto_close_delay @1581
 
-    writes = [(1580, 0x0), (1581, 0x0)]
-    file_name = f"/data/Script/system/system.fsb"
-    patch_script_in_place_four_bytes(rom, file_name, writes)
+    mods.SYSTEM_PATCHES |= {"system": [(1580, 0x0), (1581, 0x0)]}
+
+
+def patch_capture_card_sanity(rom, mods: ScriptMods):
+    """TODO figure out if settings var 4 requires incrementing for Celebi quest!"""
+
+    mods.SYSTEM_PATCHES["system"] += [
+        #  Alloc 1 -> push 0
+        (1526, 0x00_00_00_10),
+        #  get_settings_variable @1682  -> set_settings_variable
+        (1528, 0x08_86_02_01),
+        # push 0
+        (1529, 0x00_00_00_10),
+        # return 1,1
+        (1530, 0x00_01_01_06),
+    ]
 
 
 def patch(
@@ -1017,6 +1032,8 @@ def patch(
     code_patch(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
 
     mods = ScriptMods(
+        defaultdict(list),
+        defaultdict(list),
         defaultdict(list),
         defaultdict(list),
         defaultdict(list),
@@ -1131,6 +1148,20 @@ def patch(
         "EventRect009106": [
             (66, 0x00140208),
         ],
+    }
+
+    """mission 3 healing"""
+    mods.NPC_PATCHES |= {
+        4905: [
+            #  JMP loc_65		; @26
+            (26, 0x00230008),
+            #  JMP loc_65		; @43
+            (43, 0x00120008),
+            #  JMP loc_65		; @52
+            (52, 0x00090008),
+            #  JMP loc_65		; @61
+            (61, 0x00000008),
+        ]
     }
 
     """mission 3 mimi happiny"""
@@ -1446,12 +1477,20 @@ def patch(
     """auto close text"""
     patch_auto_advance_auto_close(rom, mods, slot_data)
 
+    """capture card sanity"""
+    patch_capture_card_sanity(rom, mods)
+
     if random_pokemon:
         patch_random_pokemon(prsoa_patch_instance, mods)
 
     for eventrect, writes in mods.EVENTRECT_PATCHES.items():
         base_num = eventrect.strip("EventRect")[0:3]
         file_name = f"/data/Script/field/eventrect/er{base_num}/{eventrect}.fsb"
+        patch_script_in_place_four_bytes(rom, file_name, writes)
+
+    for npc, writes in mods.NPC_PATCHES.items():
+        base_num = npc // 1000
+        file_name = f"/data/Script/field/npc/n{base_num:03}/Npc{npc:06}.fsb"
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
     for area_num, writes in mods.AREA_PATCHES.items():
@@ -1474,6 +1513,10 @@ def patch(
     for category, values in mods.EDITED_MES.items():
         for file, file_json in values.items():
             json_to_mes(rom, file_json, category, file)
+
+    for system, writes in mods.SYSTEM_PATCHES.items():
+        file_name = f"/data/Script/system/{system}.fsb"
+        patch_script_in_place_four_bytes(rom, file_name, writes)
 
 
 def code_patch(

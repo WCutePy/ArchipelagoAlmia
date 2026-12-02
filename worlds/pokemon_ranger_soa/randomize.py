@@ -1420,18 +1420,6 @@ def apply_randomized_pokemon(world: PokemonRSOA) -> None:
 
     party = world.capture_groups.capture
 
-    state_default = CollectionState(world.multiworld)
-    state_default.prog_items[world.player]["fill_restrictive"] = 1
-    for item in my_progression_items:
-        state_default.collect(item, True)
-
-    for loc in world.get_locations():
-        if "EVENT_USE_FIELD" not in loc.name:
-            continue
-        if FieldMove.is_party(loc.name) != Party.OCEAN:
-            continue
-        state_default.collect(loc.item, True)
-
     for loc, item in zip(
         party.locations,
         party.items,
@@ -1716,6 +1704,10 @@ def apply_manually_fixed_pokemon(world: PokemonRSOA) -> None:
 def apply_randomize_npc_pokemon(world: PokemonRSOA) -> None:
     mission_goal = world.get_rule_num()
     groups: List[List[Tuple[str, int]]] = []
+
+    groups += [
+        [("m002_001", 13)],  # floatzel
+    ]
 
     if mission_goal >= 8:
         # consider making the drifloon groups the same???

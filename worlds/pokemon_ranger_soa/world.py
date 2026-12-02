@@ -148,6 +148,7 @@ class PokemonRSOA(World):
 
     location_name_to_id = locations.create_location_label_to_id_map()
     item_name_to_id = items.create_item_label_to_code_map()
+    glitches_item_name = "Many Circles"
 
     origin_region_name = "Overworld"
 
@@ -617,19 +618,14 @@ class PokemonRSOA(World):
     def collect(self, state: CollectionState, item: PokemonRSOAItem) -> bool:
         change = super().collect(state, item)
         if change:
-            if ItemCategory.POWER_LEVEL in item.tags:
-                state.prog_items[self.player]["power_level"] += 1
-            if "fill_restrictive" in state.prog_items[self.player]:
-                if "COMPLETE_MISSION" in item.name:
-                    mission = int(item.name.strip("COMPLETE_MISSION"))
-                    if mission == self.options.mission_clear_target.value:
-                        mission = 100
-                    state.prog_items[self.player]["power_level"] = (
-                        self.mission_affinities[mission]
-                    )
-            else:
+            # if ItemCategory.POWER_LEVEL in item.tags:
+            #     state.prog_items[self.player]["power_level"] += 1
+            if "COMPLETE_MISSION" in item.name:
+                mission = int(item.name.strip("COMPLETE_MISSION"))
+                if mission == self.options.mission_clear_target.value:
+                    mission = 100
                 state.prog_items[self.player]["power_level"] = self.mission_affinities[
-                    100
+                    mission
                 ]
 
         return change
@@ -637,12 +633,11 @@ class PokemonRSOA(World):
     def remove(self, state: CollectionState, item: PokemonRSOAItem) -> bool:
         change = super().remove(state, item)
         if change:
-            if ItemCategory.POWER_LEVEL in item.tags:
-                state.prog_items[self.player]["power_level"] -= 1
-            if "fill_restrictive" in state.prog_items[self.player]:
-                if "COMPLETE_MISSION" in item.name:
-                    mission = int(item.name.strip("COMPLETE_MISSION")) - 1
-                    state.prog_items[self.player]["power_level"] = (
-                        self.mission_affinities[mission]
-                    )
+            # if ItemCategory.POWER_LEVEL in item.tags:
+            #     state.prog_items[self.player]["power_level"] -= 1
+            if "COMPLETE_MISSION" in item.name:
+                mission = int(item.name.strip("COMPLETE_MISSION")) - 1
+                state.prog_items[self.player]["power_level"] = self.mission_affinities[
+                    mission
+                ]
         return change

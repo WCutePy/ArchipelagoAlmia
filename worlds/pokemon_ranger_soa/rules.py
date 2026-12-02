@@ -86,7 +86,10 @@ def set_all_rules(world: PokemonRSOA) -> None:
             form_rules = []
             for form_id, form in pokemon.forms.items():
                 form_rules.append(
-                    Has("power_level", count=form.friendship_gauge)
+                    (
+                        Has("power_level", count=form.friendship_gauge)
+                        | Has(world.glitches_item_name)
+                    )
                     & (
                         Has(pokemon.event_add_to_browser(form=form_id))
                         | Has(pokemon.event_can_capture(form=form_id))
@@ -100,7 +103,10 @@ def set_all_rules(world: PokemonRSOA) -> None:
             form_rules = []
             for form_id, form in pokemon.forms.items():
                 form_rules.append(
-                    Has("power_level", count=form.friendship_gauge)
+                    (
+                        Has("power_level", count=form.friendship_gauge)
+                        | Has(world.glitches_item_name)
+                    )
                     & (
                         Has(pokemon.event_add_to_browser(form=form_id))
                         | (
@@ -145,7 +151,10 @@ def set_all_rules(world: PokemonRSOA) -> None:
                     normal_destroy
                     & Or(
                         *[
-                            Has("power_level", count=form.friendship_gauge)
+                            (
+                                Has("power_level", count=form.friendship_gauge)
+                                | Has(world.glitches_item_name)
+                            )
                             & Has(pokemon.event_can_capture(form=form_id))
                             for form_id, form in pokemon.forms.items()
                         ]
@@ -157,7 +166,10 @@ def set_all_rules(world: PokemonRSOA) -> None:
                     ocean_destroy
                     & Or(
                         *[
-                            Has("power_level", count=form.friendship_gauge)
+                            (
+                                Has("power_level", count=form.friendship_gauge)
+                                | Has(world.glitches_item_name)
+                            )
                             & Has(pokemon.event_can_capture(Party.OCEAN, form=form_id))
                             for form_id, form in pokemon.forms.items()
                         ]
@@ -168,13 +180,19 @@ def set_all_rules(world: PokemonRSOA) -> None:
             else:
                 for form_id, form in pokemon.forms.items():
                     field_move_rules[field_move][0] |= (
-                        Has("power_level", count=form.friendship_gauge)
+                        (
+                            Has("power_level", count=form.friendship_gauge)
+                            | Has(world.glitches_item_name)
+                        )
                         & Has(pokemon.event_can_capture(form=form_id))
                         & has_field_move_item(world, real_field_move)
                     )
 
                     field_move_rules[field_move][1] |= (
-                        Has("power_level", count=form.friendship_gauge)
+                        (
+                            Has("power_level", count=form.friendship_gauge)
+                            | Has(world.glitches_item_name)
+                        )
                         & Has(pokemon.event_can_capture(Party.OCEAN, form=form_id))
                         & has_field_move_item(world, real_field_move)
                     )
@@ -240,8 +258,13 @@ def set_tutorial_rules(world: PokemonRSOA) -> None:
         full_map.can_destroy_target("m001_002", 3),
     )
 
-    # for i in [6, 12]:
-    #     world.set_rule(get_pokemon_instance(world, "m001_002", i), False_())
+    for i in [6, 12]:
+        try:
+            world.set_rule(
+                get_pokemon_instance(world, "m001_002", i), Has(get_mission_event(8))
+            )
+        except KeyError:
+            ...
     world.set_rule(get_connection(world, "m001_002", "m001_014"), False_())
 
     """School first night"""

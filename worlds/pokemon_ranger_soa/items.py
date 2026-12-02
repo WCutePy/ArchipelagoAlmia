@@ -67,8 +67,12 @@ def get_item_classification(item_code: int) -> ItemClassification:
 def create_item_with_correct_classification(
     world: PokemonRSOA, name: str
 ) -> PokemonRSOAItem:
-    item_id = world.item_name_to_id[name]
-    classification = data.items[item_id].classification
+    if name == world.glitches_item_name:
+        item_id = None
+        classification = ItemClassification(ItemClassification.progression)
+    else:
+        item_id = world.item_name_to_id[name]
+        classification = data.items[item_id].classification
 
     return PokemonRSOAItem(name, classification, item_id, world.player)
 
@@ -208,7 +212,7 @@ def make_level_up(world: PokemonRSOA, itempool: List[Item], remaining: int):
         logging.warning(
             f"Player {world.player} level_up_percent adjusted from "
             f"{original_percent}% to {world.options.level_up_percent.value}%."
-            f" Each now gives an increase of {math.ceil(amount_per_item)}."
+            f" Each now gives an increase of {math.ceil(amount_per_item)}.\noriginal {remaining=}"
         )
 
     if world.options.level_up_item == LevelUpItem.option_separate:
