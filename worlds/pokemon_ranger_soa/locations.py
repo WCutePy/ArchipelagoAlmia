@@ -12,7 +12,7 @@ from .data import (
     QUESTS_TABLE,
 )
 from .items import PokemonRSOAItem
-from .options import RandomizePokemonEncounters
+from .options import RandomizePokemonEncounters, PartnerSanity, CaptureCardSanity
 from .randomize import apply_randomized_pokemon
 
 if TYPE_CHECKING:
@@ -101,9 +101,15 @@ def create_all_locations(
 
     for i in range(0, max_mission + 1):
         for j in QUESTS_TABLE.get(i, []):
-            if j in partner_quests and world.options.partner_sanity:
+            if (
+                j in partner_quests
+                and world.options.partner_sanity == PartnerSanity.option_sanity
+            ):
                 permitted_quests.append(j)
-            elif j not in partner_quests and world.options.capture_card_sanity:
+            elif (
+                j not in partner_quests
+                and world.options.capture_card_sanity == CaptureCardSanity.option_sanity
+            ):
                 permitted_quests.append(j)
 
     for name, location_data in data.locations.items():

@@ -21,6 +21,8 @@ from .options import (
     PokemonRSOAOptions,
     ALL_TRAPS,
     RandomizePartners,
+    CaptureCardSanity,
+    PartnerSanity,
 )
 
 if TYPE_CHECKING:
@@ -120,6 +122,8 @@ def make_partners(world: PokemonRSOA, itempool: List[Item]) -> List[str]:
     else:
         partner_options = world.modified_partners[3:] + world.modified_partners[:3]
     item_labels = [data.items[i + 100].label for i in partner_options]
+    if world.options.partner_sanity == PartnerSanity.option_item:
+        return item_labels
     amount = amounts.get(world.get_rule_num(), 0)
     for i in range(0, amount):
         label = item_labels[i]
@@ -153,6 +157,8 @@ def make_capture_cards(world: PokemonRSOA, itempool: List[Item]) -> List[str]:
     for i in range(1, 26):
         item = data.items[i]
         capture_card_options += [item.label for _ in range(item.copies)]
+    if world.options.capture_card_sanity == CaptureCardSanity.option_item:
+        return capture_card_options
     amount = amounts.get(world.get_rule_num(), 0)
     chosen = world.random.sample(capture_card_options, amount)
     for label in chosen:
@@ -269,14 +275,14 @@ def make_filler(
         semi_labels += world.random.choices(
             ALL_TRAPS,
             k=max(1, int(world.options.trap_percentage / 100 * remaining)),
-            cum_weights=traps_counts,
+            weights=traps_counts,
         )
     world.random.shuffle(limited_filler)
     semi_labels += limited_filler[: max(0, remaining - len(semi_labels))]
     semi_labels += world.random.choices(
         unlimited_filler,
         k=max(0, remaining - len(semi_labels)),
-        cum_weights=unlimited_filler_dist,
+        weights=unlimited_filler_dist,
     )
 
     itempool += [world.create_item(filler_name(label)) for label in semi_labels]

@@ -8,7 +8,7 @@ from orjson import orjson
 from .map_patch import CompactMapData
 from ..apnds.rom import Rom
 from ..data import data
-from ..options import RandomizePartners
+from ..options import RandomizePartners, CaptureCardSanity
 
 if TYPE_CHECKING:
     from ..rom import PokemonRSOAPatch
@@ -952,10 +952,6 @@ def patch_partner_as_item(mods: ScriptMods):
 
 
 def patch_auto_advance_auto_close(rom, mods: ScriptMods, slot_data):
-    ...
-    if False:
-        return
-
     """disable auto close and disable auto advance"""
     """enable auto close and enable auto advance"""
 
@@ -1475,10 +1471,19 @@ def patch(
         patch_staraptor(mods)
 
     """auto close text"""
-    patch_auto_advance_auto_close(rom, mods, slot_data)
+    auto_text = slot_data.get("auto_text_patch", {})
+    advance_delay = auto_text.get("auto_advance", -1)
+    close_delay = auto_text.get("auto_close", -1)
+    """auto advance text & auto close text"""
+    if advance_delay != -1 or close_delay != -1:
+        patch_auto_advance_auto_close(rom, mods, slot_data)
 
     """capture card sanity"""
-    patch_capture_card_sanity(rom, mods)
+    if (
+        slot_data.get("capture_card_sanity", CaptureCardSanity.option_vanilla)
+        != CaptureCardSanity.option_vanilla
+    ):
+        patch_capture_card_sanity(rom, mods)
 
     if random_pokemon:
         patch_random_pokemon(prsoa_patch_instance, mods)

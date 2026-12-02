@@ -39,7 +39,12 @@ from .events import (
     get_mission_event,
     get_quest_event,
 )
-from .options import RandomizePokemonEncounters, GoalKeys
+from .options import (
+    RandomizePokemonEncounters,
+    GoalKeys,
+    PartnerSanity,
+    CaptureCardSanity,
+)
 
 if TYPE_CHECKING:
     from .world import PokemonRSOA
@@ -343,7 +348,7 @@ def set_tutorial_rules(world: PokemonRSOA) -> None:
         full_map.can_destroy_target("m001_001", 0),
     )
 
-    """School day 3 - leave school oneway"""
+    """School day 3 - leave school"""
 
     for from_, to in [
         ("m004_001", "m009_002"),
@@ -457,7 +462,7 @@ def set_mission_1_and_2_rules(world: PokemonRSOA):
 
 
 def set_mission_3_rules(world: PokemonRSOA):
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_01"].label, get_quest_event(1)]:
             world.set_rule(get_location(world, loc), Has(get_mission_event(2)))
     world.set_rule(
@@ -467,7 +472,7 @@ def set_mission_3_rules(world: PokemonRSOA):
 
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_48"].label, get_quest_event(48)]:
             world.set_rule(get_location(world, loc), Has(get_mission_event(2)))
 
@@ -604,7 +609,7 @@ def set_mission_4_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
     """quests"""
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_03"].label, get_quest_event(3)]:
             world.set_rule(
                 get_location(world, loc),
@@ -623,7 +628,7 @@ def set_mission_4_rules(world: PokemonRSOA):
     0xA,  # cherubi
     0xD,  # wartortle
     """
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_11"].label, get_quest_event(11)]:
             world.set_rule(
                 get_location(world, loc),
@@ -631,7 +636,7 @@ def set_mission_4_rules(world: PokemonRSOA):
                 & all_maps.can_destroy_target("m009_002", 2)
                 & all_maps.can_destroy_target("m009_002", 7),
             )  # really identical fallen logs
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_49"].label, get_quest_event(49)]:
             world.set_rule(
                 get_location(world, loc),
@@ -857,7 +862,7 @@ def set_mission_4_rules(world: PokemonRSOA):
 
     """After saving pueltown"""
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_04"].label, get_quest_event(4)]:
             world.set_rule(
                 get_location(world, loc),
@@ -874,14 +879,14 @@ def set_mission_4_rules(world: PokemonRSOA):
 def set_mission_5_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_02"].label, get_quest_event(2)]:
             world.set_rule(
                 get_location(world, loc),
                 Has(get_mission_event(4)) & all_maps.can_destroy_target("m005_001b", 0),
             )
 
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_35"].label, get_quest_event(35)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1101,7 +1106,7 @@ def set_mission_6_rules(world: PokemonRSOA):
     gigaremo_showcase = all_maps.can_destroy_target("m017_004", 0)
     # can do next quests right after before ending the day
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_50"].label, get_quest_event(50)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1109,7 +1114,7 @@ def set_mission_6_rules(world: PokemonRSOA):
             )
 
     world.set_rule(get_pokemon_instance(world, "m010_003", 11), gigaremo_showcase)
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_08"].label, get_quest_event(8)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1123,7 +1128,7 @@ def set_mission_6_rules(world: PokemonRSOA):
     #  TODO fix that it can take either eevee, currently a 69 eevee is forced in specifically.
 
     world.set_rule(get_pokemon_instance(world, "m011_005", 2), gigaremo_showcase)
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_05"].label, get_quest_event(5)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1216,7 +1221,7 @@ def set_mission_7_rules(world: PokemonRSOA):
     ]:
         world.set_rule(get_pokemon_instance(world, map_name, i), done_with_mission_6)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_06"].label, get_quest_event(6)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1226,7 +1231,7 @@ def set_mission_7_rules(world: PokemonRSOA):
             )
 
     world.set_rule(get_pokemon_instance(world, "m009_009", 2), done_with_mission_6)
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_07"].label, get_quest_event(7)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1234,7 +1239,7 @@ def set_mission_7_rules(world: PokemonRSOA):
                 & Has(data.species[109].event_can_capture(form=195))
                 & CanReachLocation(data.species[109].location_capture_name),
             )
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_09"].label, get_quest_event(9)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1247,7 +1252,7 @@ def set_mission_7_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.TURTWIG.event_name),
         done_with_mission_6,
     )
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_45"].label, get_quest_event(45)]:
             world.set_rule(get_location(world, loc), done_with_mission_6)
 
@@ -1364,7 +1369,7 @@ def set_mission_8_rules(world: PokemonRSOA):
 def set_mission_9_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_10"].label, get_quest_event(10)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1405,7 +1410,7 @@ def set_mission_9_rules(world: PokemonRSOA):
         Has(get_mission_event(8)),
     )
 
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_36"].label, get_quest_event(36)]:
             world.set_rule(get_location(world, loc), Has(get_mission_event(8)))
 
@@ -1570,7 +1575,7 @@ def set_mission_10_rules(world: PokemonRSOA):
             get_pokemon_instance(world, map_name, i), Has(get_mission_event(9))
         )
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_15"].label, get_quest_event(15)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1592,7 +1597,7 @@ def set_mission_10_rules(world: PokemonRSOA):
             Has(get_mission_event(9)),
         )
 
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_37"].label, get_quest_event(37)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1714,7 +1719,7 @@ def set_mission_10_rules(world: PokemonRSOA):
 def set_mission_11_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_17"].label, get_quest_event(17)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1749,7 +1754,7 @@ def set_mission_11_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.HOUNDOOM_Q.event_name),
         Has(get_mission_event(10)),
     )
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_44"].label, get_quest_event(44)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1835,7 +1840,7 @@ def set_mission_11_rules(world: PokemonRSOA):
 def set_mission_12_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_20"].label, get_quest_event(20)]:
             world.set_rule(
                 get_location(world, loc),
@@ -1862,7 +1867,7 @@ def set_mission_12_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.SNOVER.event_name),
         Has(get_mission_event(11)),
     )
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_39"].label, get_quest_event(39)]:
             world.set_rule(
                 get_location(world, loc),
@@ -2079,7 +2084,7 @@ def set_mission_14_rules(world: PokemonRSOA):
 
     can_do_quests = CanReachRegion(world.modified_regions["m036_001"].HUMAN_NAME)
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
 
         for loc in [data.locations["QUEST_24"].label, get_quest_event(24)]:
             world.set_rule(
@@ -2107,7 +2112,7 @@ def set_mission_14_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.SNEASEL.event_name),
         can_do_quests,
     )
-    if world.options.partner_sanity:
+    if world.options.partner_sanity == PartnerSanity.option_sanity:
         for loc in [data.locations["QUEST_38"].label, get_quest_event(38)]:
             world.set_rule(get_location(world, loc), can_do_quests)
         for loc in [data.locations["QUEST_40"].label, get_quest_event(40)]:
@@ -2131,7 +2136,7 @@ def set_mission_15_rules(world: PokemonRSOA):
 
     # after reporting to the ranger union you can do 4 more quests
 
-    if world.options.capture_card_sanity:
+    if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_23"].label, get_quest_event(23)]:
             world.set_rule(get_location(world, loc), Has(get_mission_event(14)))
             # just walking

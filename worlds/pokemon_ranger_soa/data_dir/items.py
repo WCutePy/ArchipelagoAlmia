@@ -248,24 +248,21 @@ BASE_ITEMS = [
     ItemData(
         label="Progressive Power",
         item_id=1001,
-        classification=ItemClassification.progression
-        | ItemClassification.skip_balancing,
+        classification=ItemClassification.useful | ItemClassification.skip_balancing,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.PLAYER_ATTRIBUTES),
         bit_offset=None,
     ),
     ItemData(
         label="Progressive Energy",
         item_id=1002,
-        classification=ItemClassification.progression
-        | ItemClassification.skip_balancing,
+        classification=ItemClassification.useful | ItemClassification.skip_balancing,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.PLAYER_ATTRIBUTES),
         bit_offset=None,
     ),
     ItemData(
         label="Progressive Level",
         item_id=1003,
-        classification=ItemClassification.progression
-        | ItemClassification.skip_balancing,
+        classification=ItemClassification.useful | ItemClassification.skip_balancing,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.PLAYER_ATTRIBUTES),
         bit_offset=None,
     ),

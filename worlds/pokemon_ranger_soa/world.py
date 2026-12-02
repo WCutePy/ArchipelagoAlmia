@@ -156,8 +156,7 @@ class PokemonRSOA(World):
 
     capture_groups: CaptureGroups
     included_browser_entries: Set[int]
-
-    exclude_field_moves: Set[str]
+    mission_affinities: Dict[int, int]
 
     modified_regions: Dict[str, MapData]
     modified_species: Dict[int, SpeciesData]  # browser id - SpeciesData
@@ -178,9 +177,29 @@ class PokemonRSOA(World):
         self.included_browser_entries = set()
 
         self.capture_groups = CaptureGroups()
+        self.mission_affinities = {
+            -1: 150,
+            0: 250,
+            1: 600,
+            2: 900,
+            3: 1500,
+            4: 1500,
+            5: 3200,
+            6: 3200,
+            7: 7800,
+            8: 8700,
+            9: 10000,
+            10: 12800,
+            11: 14000,  # not necessary
+            12: 16100,
+            13: 19600,
+            14: 19600,
+            15: 24000,
+            16: 1000000,
+            100: 1000000,
+        }
         self.field_move_stages = {}
 
-        self.exclude_field_moves = set()
         self.modified_partners = []
         self.modified_npc_mon_to = {}
         self.modified_script_mons = {}
@@ -423,6 +442,13 @@ class PokemonRSOA(World):
         ):
             self.modified_regions["m038_018"].modified = True
 
+        self.mission_affinities |= {
+            -1: 500,
+            0: 1000,
+            1: 1000,
+            2: 1000,
+        }
+
     def create_regions(self) -> None:
         all_regions = regions.create_and_connect_regions(self)
 
@@ -593,28 +619,6 @@ class PokemonRSOA(World):
     def get_rule_num(self) -> int:
         return self.options.get_rule_num()
 
-    mission_affinities = {
-        -1: 150,
-        0: 250,
-        1: 600,
-        2: 900,
-        3: 1500,
-        4: 1500,
-        5: 3200,
-        6: 3200,
-        7: 7800,
-        8: 8700,
-        9: 10000,
-        10: 12800,
-        11: 14000,  # not necessary
-        12: 16100,
-        13: 19600,
-        14: 19600,
-        15: 24000,
-        16: 1000000,
-        100: 1000000,
-    }
-
     def collect(self, state: CollectionState, item: PokemonRSOAItem) -> bool:
         change = super().collect(state, item)
         if change:
@@ -622,7 +626,7 @@ class PokemonRSOA(World):
             #     state.prog_items[self.player]["power_level"] += 1
             if "COMPLETE_MISSION" in item.name:
                 mission = int(item.name.strip("COMPLETE_MISSION"))
-                if mission == self.options.mission_clear_target.value:
+                if mission + 1 >= self.options.mission_clear_target.value:
                     mission = 100
                 state.prog_items[self.player]["power_level"] = self.mission_affinities[
                     mission
@@ -637,6 +641,8 @@ class PokemonRSOA(World):
             #     state.prog_items[self.player]["power_level"] -= 1
             if "COMPLETE_MISSION" in item.name:
                 mission = int(item.name.strip("COMPLETE_MISSION")) - 1
+                if mission + 1 >= self.options.mission_clear_target.value:
+                    mission = 100
                 state.prog_items[self.player]["power_level"] = self.mission_affinities[
                     mission
                 ]

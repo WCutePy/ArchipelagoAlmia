@@ -516,7 +516,7 @@ def early_place_random_restricted(world: PokemonRSOA) -> Tuple[MonPlacer, ...]:
         "m020_004": [0, 1],
         "m020_011": [0, 1],
     }
-    max_health = 2000
+    max_health = world.mission_affinities[8]
     recharge_options_1 = form_options_by_criteria(
         world, FieldMove(category=FieldMoveCategory.RECHARGE, level=1), max_health
     )

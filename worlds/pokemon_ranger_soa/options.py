@@ -258,13 +258,15 @@ class CaptureCardSanity(Choice):
     """
     Determines if styler upgrades (capture cards) are unlocked by completing quests or as items
     Vanilla: Styler upgrades are vanilla, these quests will not be locations
-    Item: quest rewards are randomized
+    Sanity: quest rewards are randomized
+    Item: items are added to the filler pool, quests are not locations.
     """
 
     auto_display_name = True
 
     option_vanilla = 0
-    option_item = 1
+    option_sanity = 1
+    option_item = 2
 
     default = option_vanilla
 
@@ -274,13 +276,15 @@ class PartnerSanity(Choice):
     Determines if partners are unlocked as item or vanilla
     The first partner is always unlocked as vanilla.
     Vanilla: Partner unlocks happen as vanilla, partner quests will not be locations
-    Item: Unlock Partner XXX unlocks the partners in partner farm, quest rewards are randomized
+    Sanity: Unlock Partner XXX unlocks the partners in partner farm, quest rewards are randomized
+    Item: items are added to the filler pool, quests are not locations.
     """
 
     auto_display_name = True
 
     option_vanilla = 0
-    option_item = 1
+    option_sanity = 1
+    option_item = 2
 
     default = option_vanilla
 

@@ -25,6 +25,7 @@ from .options import (
     StylerModelItem,
     LevelUpItem,
     GoalKeys,
+    CaptureCardSanity,
 )
 
 if TYPE_CHECKING:
@@ -573,10 +574,16 @@ class PokemonRangerSOA(BizHawkClient):
     ) -> List:
         writes = []
 
+        if (
+            ctx.slot_data.get("capture_card_sanity", CaptureCardSanity.option_vanilla)
+            == CaptureCardSanity.option_vanilla
+        ):
+            return writes
+
         if item.label == "Supreme Defense" or item.bit_offset is None:
             # TODO, have it check all defenses and increase them by one
             # if they're already at 2 ;.;.
-            return []
+            return writes
 
         byte_index = item.bit_offset // 8
         bit = item.bit_offset % 8
