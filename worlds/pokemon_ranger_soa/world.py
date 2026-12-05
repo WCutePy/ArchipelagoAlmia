@@ -143,6 +143,11 @@ class PokemonRSOA(World):
     settings_key = "pokemon_ranger_soa_settings"
     settings: ClassVar[PokemonRangerSOASettings]
 
+    found_entrances_datastorage_key: ClassVar[tuple[str, ...]] = (
+        # "Slot:{player}:EntrancesToReconnect",  # For deferred entrances
+        "Slot:{player}:EventsToCollect",  # For deferred events
+    )
+
     options_dataclass = prsoa_options.PokemonRSOAOptions
     options: prsoa_options.PokemonRSOAOptions
 
@@ -165,6 +170,7 @@ class PokemonRSOA(World):
     modified_script_mons: Dict[str, int]  # identifier form_id
 
     field_move_stages: Dict[int, List[int]]
+    mission_required_field_moves: Dict[int, List]
 
     ut_can_gen_without_yaml = True  # Needed to inform UT that no yaml is needed
 
@@ -647,3 +653,17 @@ class PokemonRSOA(World):
                     mission
                 ]
         return change
+
+    def reconnect_found_entrances(
+        self, storage_key: str, storage_value: list[str] | None
+    ) -> None:
+        if not getattr(self.multiworld, "enforce_deferred_connections", "off") != "off":
+            return
+
+        if storage_key.endswith("EventsToCollect"):
+            for event_name in storage_value or []:
+                event = self.get_location(event_name)
+                event.access_rule = (
+                    lambda _: True
+                )  # Mark the event as collected by changing its access rule
+            return

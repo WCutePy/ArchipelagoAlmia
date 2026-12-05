@@ -602,7 +602,7 @@ class TrapsPercentage(Range):
     default = 0
 
 
-ALL_TRAPS = ["Gender Swap", "Party replaced"]
+ALL_TRAPS = ["Gender Swap", "Invisibility", "Party replaced"]
 
 
 class TrapDistribution(OptionCounter):
@@ -691,10 +691,12 @@ class AutoTextPatch(OptionCounter):
     even without any input. Still allows manually advancing for faster.
     Leave both at -1 to not use this patch.
     0 is the minimal value, instantly advancing and closing text,
-    255 is the maximum allowed
+    255 is the maximum allowed, and the slowest
 
     a value of 160 is around ~5 seconds (rough estimate at normal speed)
     If one of the two is -1 it will be set to the max instead.
+    A custom command exists that allows adjusting the values
+    in session if it is turned on.
     """
 
     min = -1
@@ -743,7 +745,6 @@ class PokemonRSOAOptions(PerGameCommonOptions):
         for f in fields(self):
             if f.name in kwargs:
                 value = kwargs[f.name]
-                print(f.type)
                 if not isinstance(value, Option) and hasattr(f.type, "from_any"):
                     value = f.type.from_any(value)
 

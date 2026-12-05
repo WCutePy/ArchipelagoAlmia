@@ -274,6 +274,19 @@ def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
             (4788, m.npcs[2]["id"] << 16 | 0x10),
             # PUSH 82		; @4790
             (4790, m.npcs[3]["id"] << 16 | 0x10),
+            #
+            # (4657, 0x0),
+            # (4658, 0x0),
+            # (4659, 0x0),
+            # (4660, 0x0),
+            # (4661, 0x0),
+            # (4662, 0x0),
+            # (4663, 0x0),
+            # (4664, 0x0),
+            # (4665, 0x0),
+            (4686, 0x0),
+            (4701, 0x0),
+            (4716, 0x0),
         ]
     m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_003")
     if m:
@@ -1218,6 +1231,8 @@ def patch(
         #  PUSH 29		; @10  -> PUSH 0
         (10, 0x00_00_00_10)
     ]
+
+    mods.CHAPTER_PATCHES["c053"] += [(3360, 0x0)]
 
     #  IMPORTANT, the way sharpedo is checked is by checking national dex
     #  This means, without bugging out the mission, the national dex of sharpedo

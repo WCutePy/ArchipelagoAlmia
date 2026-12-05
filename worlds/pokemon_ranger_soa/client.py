@@ -1,5 +1,6 @@
 from collections import Counter
 from typing import TYPE_CHECKING, Optional, Dict, Set, Tuple, List, Any
+import traceback
 
 import Utils
 import worlds._bizhawk as bizhawk
@@ -96,8 +97,6 @@ def _cmd_set_auto_speed(
     """
     handler: PokemonRangerSOA = self.ctx.client_handler
     assert isinstance(handler, PokemonRangerSOA)
-    print(self.ctx)
-    print(self.ctx.slot_data)
 
     if all(v == -1 for v in self.ctx.slot_data.get("auto_text_patch", {}).values()):
         self.output(
@@ -144,7 +143,7 @@ class PokemonRangerSOA(BizHawkClient):
     battle_patched: bool
     item_info: Dict[str, Any]
 
-    first_partner = Optional[int]
+    buffered_traps: List[Tuple[int, int]]
 
     def initialize_client(self):
         self.local_checked_locations = set()
@@ -157,7 +156,7 @@ class PokemonRangerSOA(BizHawkClient):
         self.item_info = {}
         self.has_energy_plus = False
         self.styler_model = 0
-        self.first_partner = None
+        self.buffered_traps = []
 
     async def validate_rom(self, ctx: "BizHawkClientContext") -> bool:
         header = await bizhawk.read(ctx.bizhawk_ctx, ((0x00000000, 0x10, "ROM"),))
@@ -236,6 +235,7 @@ class PokemonRangerSOA(BizHawkClient):
                 await self.handle_rom_startup(ctx)
                 return
 
+            await self.handle_traps(ctx, game_state)
             await self.handle_tracker_info(ctx, guards)
 
             if game_state == 1 and not self.battle_patched:
@@ -362,7 +362,7 @@ class PokemonRangerSOA(BizHawkClient):
             # Exit handler and return to main loop to reconnect
             pass
         except Exception as e:
-            print(e)
+            traceback.print_exc()
             pass
 
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
@@ -378,9 +378,7 @@ class PokemonRangerSOA(BizHawkClient):
                 Utils.async_start(ctx.update_death_link(True))
                 self.previous_death_link = ctx.last_death_link
                 self.death_link_damage = ctx.slot_data.get("death_link_damage", 20)
-                ctx.command_processor.output(
-                    f"Death link damage set to {self.death_link_damage}%"
-                )
+                print(f"Death link damage set to {self.death_link_damage}%")
 
     async def handle_tracker_info(
         self, ctx: "BizHawkClientContext", guards: Dict[str, Tuple[int, bytes, str]]
@@ -527,7 +525,8 @@ class PokemonRangerSOA(BizHawkClient):
     ) -> None:
 
         for i in range(0, min(10, len(ctx.items_received) - num_receieved_items)):
-            next_item = ctx.items_received[num_receieved_items + i]
+            received_i = num_receieved_items + i
+            next_item = ctx.items_received[received_i]
             val = []
             item = ""
             try:
@@ -544,6 +543,9 @@ class PokemonRangerSOA(BizHawkClient):
                     val = await self.handle_give_field_move(ctx, item, next_item.item)
                 elif ItemCategory.TRAP in item.item_categories:
                     val = await self.handle_trap(ctx, item, next_item.item)
+                    if val is None:
+                        self.buffered_traps.append((received_i, next_item.item))
+                        val = []
                 elif ItemCategory.FILLER in item.item_categories:
                     val = await self.handle_filler(ctx, item, next_item.item)
                 else:
@@ -552,6 +554,7 @@ class PokemonRangerSOA(BizHawkClient):
                 print(
                     f"Error on {next_item=}, index {num_receieved_items + i}, {item=}\n{e}"
                 )
+                traceback.print_exc()
                 pass
 
             await bizhawk.write(
@@ -560,7 +563,7 @@ class PokemonRangerSOA(BizHawkClient):
                     *val,
                     (
                         data.ram_addresses["RECEIVED_ITEM_ADDRESS"].first,
-                        (num_receieved_items + 1 + i).to_bytes(3, "little"),
+                        (received_i + 1).to_bytes(3, "little"),
                         "ARM9 System Bus",
                     ),
                 ],
@@ -890,13 +893,46 @@ class PokemonRangerSOA(BizHawkClient):
                 ]
         return writes
 
+    async def handle_traps(self, ctx: "BizHawkClientContext", game_state: int):
+        if not self.buffered_traps:
+            return
+        copy = list(self.buffered_traps)
+        writes = []
+        to_remove = []
+        for values in copy:
+            received_id, item_id = values
+            item = data.items[item_id]
+            val = await self.handle_trap(ctx, item, item_id, game_state)
+            if val is not None:
+                to_remove.append(values)
+                writes += val
+
+        if not writes:
+            return
+
+        succeeded = await bizhawk.guarded_write(
+            ctx.bizhawk_ctx,
+            [
+                *writes,
+            ],
+            [(data.ram_addresses["GAME_STATE"].first, [game_state], self.ram)],
+        )
+        if not succeeded:
+            return
+        for val in to_remove:
+            self.buffered_traps.remove(val)
+
     async def handle_trap(
-        self, ctx: "BizHawkClientContext", item: ItemData, item_id: int
+        self,
+        ctx: "BizHawkClientContext",
+        item: ItemData,
+        item_id: int,
+        game_state: Optional[int] = None,
     ):
         base_id = item.item_id - 15000
-
-        with open("debug_log.txt", "a") as f:
-            f.write(f"[DEBUG] {item, base_id, item_id}\n")
+        #
+        # with open("debug_log.txt", "a") as f:
+        #     f.write(f"[DEBUG] {item, base_id, item_id}\n")
 
         writes = []
         if base_id == 1:
@@ -911,6 +947,17 @@ class PokemonRangerSOA(BizHawkClient):
                     self.ram,
                 )
             ]
+        elif base_id == 2:
+            if game_state is None or game_state != GameStateEnum.OVERWORLD:
+                return None
+            result = await bizhawk.read(
+                ctx.bizhawk_ctx,
+                [(data.ram_addresses["C_FIELD_PLAYER"].first, 4, self.ram)],
+            )
+            player_address = int.from_bytes(result[0], "little")
+            if player_address == 0:
+                return None
+            return [(player_address + 4, [1], self.ram)]
         elif ItemBase.PARTY_REPLACE < item.item_id < ItemBase.PARTY_REPLACE + 1000:
             return await self.give_mon(
                 ctx, item.item_id - ItemBase.PARTY_REPLACE, to_all=True

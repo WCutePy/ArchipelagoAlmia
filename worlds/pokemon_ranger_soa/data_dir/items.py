@@ -459,7 +459,13 @@ BASE_ITEMS = [
         classification=ItemClassification.trap,
         item_categories=(ItemCategory.TRAP,),
         bit_offset=None,
-        copies=1,
+    ),
+    ItemData(
+        label="Invisibility",
+        item_id=15002,
+        classification=ItemClassification.trap,
+        item_categories=(ItemCategory.TRAP,),
+        bit_offset=None,
     ),
     # -------------- true filler -----------------
     ItemData(

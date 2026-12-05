@@ -77,6 +77,13 @@ def get_location(world: PokemonRSOA, location: str) -> Location:
     return world.multiworld.get_location(location, world.player)
 
 
+def get_deferred_event(world: PokemonRSOA) -> bool:
+    return (
+        hasattr(world.multiworld, "re_gen_passthrough")
+        and getattr(world.multiworld, "enforce_deferred_connections", "off") != "off"
+    )
+
+
 def set_all_rules(world: PokemonRSOA) -> None:
     full_map = MonSelect.get_rules_scope(world, world.options)
 
@@ -251,6 +258,18 @@ def set_all_rules(world: PokemonRSOA) -> None:
     for i, rule_func in goal_based_rules.items():
         if i <= up_to_mission:
             rule_func(world)
+
+    if (
+        hasattr(world.multiworld, "re_gen_passthrough")
+        and getattr(world.multiworld, "enforce_deferred_connections", "off") != "off"
+    ):
+        glitches = world.glitches_item_name
+        player = world.player_name
+        for i in range(2, world.options.mission_clear_target.value - 1):
+            # get_location(world, get_mission_event(i)).access_rule = (
+            #     lambda state: state.has(glitches, player)
+            # )
+            world.set_rule(get_location(world, get_mission_event(i)), Has(glitches))
 
     set_completion_condition(world)
 
