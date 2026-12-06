@@ -1,0 +1,4 @@
+syscall 2, 191   in the gaps
+syscall 2, 56   <- totally unused
+SYSCALL 2, 312, 2  <-  seems basically unused and has near identical function(?)
+syscall 2, 192, 1  <- the patch I made introduces ~8 lines of dead space

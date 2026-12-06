@@ -144,11 +144,19 @@ def patch_map(rom: Rom, map_name: str, data: Dict[int, Any]) -> None:
                     offset += 5
             elif pokemon and layer_type == 0x09:
                 entry_count = (len(layer_data) - 8) // 10
-                offset = 8 + 6
+                offset = 8
                 for _ in range(entry_count):
                     struct.pack_into(
-                        "<H", layer_data, offset, pokemon[layer_type_index[9]]
+                        "<H", layer_data, offset + 6, pokemon[layer_type_index[9]]
                     )
+                    spawn_flag = int.from_bytes(
+                        layer_data[offset + 8 : offset + 10], "little"
+                    )
+                    print(
+                        f"spawn flag: {spawn_flag}, {offset=}, id {(offset - 8) // 10}"
+                    )
+                    if spawn_flag == 102:
+                        struct.pack_into("<H", layer_data, offset + 8, 0)
                     offset += 10
 
                     layer_type_index[9] += 1

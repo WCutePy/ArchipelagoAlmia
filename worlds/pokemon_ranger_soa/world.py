@@ -215,25 +215,7 @@ class PokemonRSOA(World):
     def get_filler_item_name(self) -> str:
         return "Woah. This is worthless!"
 
-    def generate_early(self) -> None:
-        self.options.verify(self.player_name)
-
-        monselect = MonSelect(self, self.options)
-        self.modified_regions = copy.deepcopy(data.regions)
-        for map_name, map_indexes in monselect.missable().items():
-            for i in map_indexes:
-                self.modified_regions[map_name].POKEMON_SPAWN[i].missable = True
-        for map_name, map_indexes in monselect.randomize_false().items():
-            for i in map_indexes:
-                self.modified_regions[map_name].POKEMON_SPAWN[i].randomize = False
-        for map_name, map_indexes in monselect.browser_before_capture().items():
-            for i in map_indexes:
-                self.modified_regions[map_name].POKEMON_SPAWN[
-                    i
-                ].browser_before_capture = True
-        del monselect
-        self.modified_species = copy.deepcopy(data.species)
-
+    def set_seed_and_ut(self):
         ut_active = False
         # Check whether this is a fake generation performed by UT.
         if hasattr(self.multiworld, "re_gen_passthrough"):
@@ -269,6 +251,26 @@ class PokemonRSOA(World):
         # or loaded from slot data (if this a UT re-generation).
         # This will make the fake world generate exactly like how the actual world generated.
         self.random.seed(self.seed)
+
+    def generate_early(self) -> None:
+        self.set_seed_and_ut()
+        self.options.verify(self, self.player_name)
+
+        monselect = MonSelect(self, self.options)
+        self.modified_regions = copy.deepcopy(data.regions)
+        for map_name, map_indexes in monselect.missable().items():
+            for i in map_indexes:
+                self.modified_regions[map_name].POKEMON_SPAWN[i].missable = True
+        for map_name, map_indexes in monselect.randomize_false().items():
+            for i in map_indexes:
+                self.modified_regions[map_name].POKEMON_SPAWN[i].randomize = False
+        for map_name, map_indexes in monselect.browser_before_capture().items():
+            for i in map_indexes:
+                self.modified_regions[map_name].POKEMON_SPAWN[
+                    i
+                ].browser_before_capture = True
+        del monselect
+        self.modified_species = copy.deepcopy(data.species)
 
         self.blacklisted_captures = {
             238,  # wailord
@@ -603,6 +605,7 @@ class PokemonRSOA(World):
             # "blacklist_random_mons",
             "optional_patches",
             "auto_text_patch",
+            "glow_colour",
         )
 
         slot_data["field_move_stages"] = {

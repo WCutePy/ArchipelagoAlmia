@@ -705,6 +705,38 @@ class AutoTextPatch(OptionCounter):
     default = {op: -1 for op in AUTO_TEXT_OPTIONS}
 
 
+GLOW_OPTIONS = ("player", "wild", "npc", "partner", "target", "unk5", "unk6")
+
+
+class GlowColour(OptionCounter):
+    """
+    A patch that allows modifying and randomizing
+    the glow colour for the different objects in the
+    game. A value of -1 will get a random value
+    Glowing happens in a gradient from white to the specified color
+
+    -1: random
+    0x0000 (0): black
+    0x001F (31): red
+    0x03F0 (1008): light_green
+    0x7FE0 (32736): blue
+    0xFFFF (65535): black
+    """
+
+    min = -1
+    max = 0xFFFF
+    valid_keys = frozenset(GLOW_OPTIONS)
+    default = {
+        GLOW_OPTIONS[0]: 0x7FE0,
+        GLOW_OPTIONS[1]: 0x001F,
+        GLOW_OPTIONS[2]: 0x03F0,
+        GLOW_OPTIONS[3]: 0x03F0,
+        GLOW_OPTIONS[4]: 0x7FE0,
+        GLOW_OPTIONS[5]: 0x7FE0,
+        GLOW_OPTIONS[6]: 0x7FE0,
+    }
+
+
 @dataclass
 class PokemonRSOAOptions(PerGameCommonOptions):
     goals: Goals
@@ -740,6 +772,7 @@ class PokemonRSOAOptions(PerGameCommonOptions):
 
     optional_patches: OptionalPatches
     auto_text_patch: AutoTextPatch
+    glow_colour: GlowColour
 
     def __init__(self, **kwargs):
         for f in fields(self):
@@ -756,7 +789,7 @@ class PokemonRSOAOptions(PerGameCommonOptions):
     def get_skip_school(self):
         return "Skip School" in self.optional_patches.value
 
-    def verify(self, player_name: str):
+    def verify(self, world, player_name: str):
         errors = []
         if len(self.goals.value) == 0:
             errors.append(f"Player {player_name} has selected no goals")
@@ -827,6 +860,10 @@ class PokemonRSOAOptions(PerGameCommonOptions):
                         f"Player {player_name}'s {option} has been defaulted to maximum"
                     )
 
+        for key, value in self.glow_colour.value.items():
+            if value == -1:
+                self.glow_colour.value[key] = world.random.randint(0, GlowColour.max)
+
 
 OPTION_GROUPS = [
     OptionGroup(
@@ -867,10 +904,7 @@ OPTION_GROUPS = [
     OptionGroup("Traps", [TrapsPercentage, TrapDistribution]),
     OptionGroup(
         "Optional patches",
-        [
-            OptionalPatches,
-            AutoTextPatch,
-        ],
+        [OptionalPatches, AutoTextPatch, GlowColour],
     ),
 ]
 

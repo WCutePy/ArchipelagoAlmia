@@ -1,17 +1,41 @@
 import dataclasses
 import struct
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, List, Tuple, Dict
 
 from orjson import orjson
 
 from .map_patch import CompactMapData
 from ..apnds.rom import Rom
 from ..data import data
-from ..options import RandomizePartners, CaptureCardSanity
+from ..options import RandomizePartners, CaptureCardSanity, GlowColour, GLOW_OPTIONS
 
 if TYPE_CHECKING:
     from ..rom import PokemonRSOAPatch
+
+
+NOP_INSTRUCTION = 0xE1_A0_0000  # mov r0, r0
+
+
+@dataclasses.dataclass
+class ScriptMods:
+    CHAPTER_PATCHES: defaultdict[Any, list]
+    QUEST_PATCHES: defaultdict[Any, list]
+    FIELD_MAP_PATCHES: defaultdict[Any, list]
+    AREA_PATCHES: defaultdict[Any, list]
+    EVENTRECT_PATCHES: defaultdict[Any, list]
+    NPC_PATCHES: defaultdict[Any, list]
+    SYSTEM_PATCHES: defaultdict[Any, list]
+    EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
+
+
+overlay_start: Dict[int, int] = {1: 0x0211C9E0}
+
+
+@dataclasses.dataclass
+class CodePatch:
+    in_place_arm9: List[Tuple[int, int]]
+    in_place_overlay: defaultdict[int, List[Tuple[int, int]]]
 
 
 def patch_script_in_place_four_bytes(
@@ -103,18 +127,6 @@ def list_of_same_patches(change: int, addresses: list[int]) -> list[tuple[int, i
 
 def push_national(form_id: int) -> int:
     return data.form_id_to_species[form_id].national_id << 16 | 0x10
-
-
-@dataclasses.dataclass
-class ScriptMods:
-    CHAPTER_PATCHES: defaultdict[Any, list]
-    QUEST_PATCHES: defaultdict[Any, list]
-    FIELD_MAP_PATCHES: defaultdict[Any, list]
-    AREA_PATCHES: defaultdict[Any, list]
-    EVENTRECT_PATCHES: defaultdict[Any, list]
-    NPC_PATCHES: defaultdict[Any, list]
-    SYSTEM_PATCHES: defaultdict[Any, list]
-    EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
 
 
 def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
@@ -284,9 +296,9 @@ def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
             # (4663, 0x0),
             # (4664, 0x0),
             # (4665, 0x0),
-            (4686, 0x0),
-            (4701, 0x0),
-            (4716, 0x0),
+            # (4686, 0x0),
+            # (4701, 0x0),
+            # (4716, 0x0),
         ]
     m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_003")
     if m:
@@ -1038,7 +1050,7 @@ def patch(
     slot_data = orjson.loads(prsoa_patch_instance.get_file("slot_data.json"))
     random_pokemon: bool = bool(slot_data["randomize_pokemon"])
 
-    code_patch(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
+    code_patching(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
 
     mods = ScriptMods(
         defaultdict(list),
@@ -1231,8 +1243,6 @@ def patch(
         #  PUSH 29		; @10  -> PUSH 0
         (10, 0x00_00_00_10)
     ]
-
-    mods.CHAPTER_PATCHES["c053"] += [(3360, 0x0)]
 
     #  IMPORTANT, the way sharpedo is checked is by checking national dex
     #  This means, without bugging out the mission, the national dex of sharpedo
@@ -1539,154 +1549,242 @@ def patch(
         patch_script_in_place_four_bytes(rom, file_name, writes)
 
 
-def code_patch(
+def code_patch_glow_color(code_patches: CodePatch, slot_data):
+    glow_colours = slot_data.get("glow_colour", {})
+    default_colors = list(GlowColour.default.values())
+    colors = [
+        glow_colours.get(name, default_colors[i]) for i, name in enumerate(GLOW_OPTIONS)
+    ]
+
+    code_patches.in_place_arm9 += [
+        (0x2EC20, NOP_INSTRUCTION),
+        (0x2EC2C, 0xE1_A0_10_81),  # mov        r1,r1, lsl #0x1
+        (0x2EC30, 0xE1_9F_30_B1),  # ldrh       r3,[pc,r1]
+        (0x2EC34, 0xEA_00_00_13),  # b  0x0202ec88
+        (0x2EC38, colors[0] | colors[1] << 16),
+        (0x2EC3C, colors[2] | colors[3] << 16),
+        (0x2EC40, colors[4] | colors[5] << 16),
+        (0x2EC44, colors[6] | 0x00 << 16),
+    ]
+
+
+def code_patch_auto_close(code_patches: CodePatch, slot_data):
+    auto_text = slot_data.get("auto_text_patch", {})
+    advance_delay = auto_text.get("auto_advance", -1)
+    close_delay = auto_text.get("auto_close", -1)
+    """auto advance text & auto close text"""
+    if advance_delay == -1 and close_delay == -1:
+        return
+    if close_delay == -1:
+        close_delay = 0xFF
+    if advance_delay == -1:
+        advance_delay = 0xFF
+    """modifies checks related to the flag so it can be any positive number"""
+    """function auto advance and auto close, but means you can no longer press any inputs to continue.."""
+    """
+    dead space with this patch:
+    syscall enable auto advancetext
+    """
+    code_patches.in_place_arm9 += [
+        # these patch in that the delay is automatically loaded in
+        (0x2C898, 0xEB_00_00_3F),  # bl SysCallDisableAutoAdvanceText
+        (0x31064, 0xEB_FF_EE_4D),  # bl SysCallDisableAutoAdvanceText
+        (0x31560, 0xEB_FF_ED_0E),  # bl SysCallDisableAutoAdvanceText
+        #  --- auto close and auto delay
+        (0x2C99C, 0xE5_90_04_90),  # ldr r0,[r0,#0x490]=>DAT_e3a0d791
+        (0x2C9A0, 0xE3_A0_40_01),  # mov r4, #0x1
+        (0x2C9A4, 0xE5_80_40_58),  # str r4,[r0,#0x58]
+        (0x2C9A8, 0xE5_80_40_64),  # str r4,[r0,#0x64]
+        (0x2C9AC, 0xE3_A0_40_00 | advance_delay),  # mov r4, #0x??
+        (0x2C9B0, 0xE5_80_40_5C),  # str r4,[r0,#0x5c]
+        (0x2C9B4, 0xE3_A0_40_00 | close_delay),  # mov r4, #0x??
+        (0x2C9B8, 0xE5_80_40_68),  # str r4,[r0,#0x68]
+        (0x2C9BC, 0xE1_2F_FF_1E),  # bx lr
+        #  ---
+        # these patch in that with a delay you can still advance manually
+        # makes use of the space freed in enableautoadvance and disableautoadvance
+        (0xA190, 0xEB_00_02_24),  # bl EnableAutoAdvanceTextWithDelay
+        (0xA194, NOP_INSTRUCTION),
+        (0xA198, NOP_INSTRUCTION),
+        # this makes the other version ALSO call the above
+        (0xA224, 0xEB_00_01_FF),  # bl Enable...
+        (0xA228, NOP_INSTRUCTION),
+        (0xA22C, NOP_INSTRUCTION),
+        # modified enable and disableautoadvance
+        (0xAA28, 0xE9_2D_40_00),  # stmdb sp!,{lr}
+        (0xAA2C, 0xE1_A0_00_04),  # mov r0, r4
+        (0xAA30, 0xEB_FF_FF_D1),  # bl IsPlayerPressingTextbox
+        (0xAA34, 0xE3_50_00_00),  # cmp r0,#0x0
+        (0xAA38, 0xC3_A0_00_00),  # movgt r0,#0x0
+        (0xAA3C, 0xC5_84_00_60),  # strgt r0,[r4,#60]
+        (0xAA40, 0xE8_BD_80_00),  # ldmia sp!,{pc}
+        #  auto close manually!!!!
+        (0x9EF0, 0x1A_00_00_06),  # bne LAB_02009F10
+        (0x9EF4, NOP_INSTRUCTION),
+        (0x9EF8, NOP_INSTRUCTION),
+    ]
+
+
+def code_patch_rank_up_item(code_patches: CodePatch, slot_data):
+    """UNSURE which of these is really necessary, test better, but it does get called separate from the syscalls"""
+    if not slot_data.get("rank_up_item"):
+        return
+    for i in [
+        0x19018,
+        0x19034,
+        0x19050,
+        0x1906C,
+        0x19088,
+        0x19088,
+        0x190C0,
+        0x190DC,
+        0x190F4,
+        0x19104,
+        0x1911C,
+        0x19130,
+        0x19138,
+    ]:
+        code_patches.in_place_arm9 += [(i, NOP_INSTRUCTION)]
+
+
+def code_patch_instant_text(code_patches: CodePatch, slot_data):
+    """SO FAR THAT I KNOW, A arm9 patch is equivalent to its ram address but with 02.. padding"""
+    """instant text speed"""
+    # just forces it in, which means no custom text speeds are used anymore
+    if "Instant text" in slot_data.get("optional_patches", []):
+        code_patches.in_place_arm9 += [
+            (0xA854, 0xE3A00000),
+            (0xA858, 0xE584009C),
+            (0xA85C, 0xEA000005),
+        ]
+
+
+def code_patch_partners(rom, arm9: bytearray, prsoa_patch_instance, slot_data):
+    """TODO could gain space by making this an always patch :)"""
+    partners = prsoa_patch_instance.files.get("partners.txt")
+    if not partners:
+        return
+    partners = orjson.loads(partners)
+    offset = 0x02034F9C - 0x02000000
+    ARM_INSTRUCTION_BYTES = [
+        "0214A0E3",  # 02034F9C: mov   r1, #0x02000000
+        "0d1981e3",  # 02034FA0: orr   r1, r1, #0x34000
+        "0f1c81e3",  # 02034fa8: orr   r1,r1,#0xf00
+        "D81081E3",  # 02034FA4: orr   r1, r1, #0xd8        (r1 = 0x02034FD8)
+        "0020A0E3",  # 02034FA8: mov   r2, #0x0
+        "B030D1E1",  # 02034FAC: ldrh  r3, [r1, #0]
+        "021081E2",  # 02034FB0: add   r1, r1, #0x2
+        "030050E1",  # 02034FB4: cmp   r0, r3
+        "0100A003",  # 02034FB8: moveq r0, #0x1
+        "1EFF2F01",  # 02034FBC: bxeq  lr
+        "012082E2",  # 02034FC0: add   r2, r2, #0x1
+        "120052E3",  # 02034FC4: cmp   r2, #0x12
+        "F7FFFF1A",  # 02034FC8: bne   0x02034FAC
+        "0000A0E3",  # 02034FCC: mov   r0, #0x0
+        "1EFF2FE1",  # 02034FD0: bx    lr
+    ]
+    code_bytes = bytes.fromhex("".join(ARM_INSTRUCTION_BYTES))
+
+    if slot_data.get("randomize_partners") == RandomizePartners.option_starter_only:
+        #  TODO fix back!!!
+        partner_ids = [311, 312, 313] + partners[3:]
+    else:
+        partner_ids = list(range(311, 328))
+    table_bytes = struct.pack(
+        f"<{len(partner_ids)}H",
+        *partner_ids,
+    )
+
+    is_partner_patch = code_bytes + table_bytes
+
+    arm9[offset : offset + len(is_partner_patch)] = is_partner_patch
+
+    # improve patch quality
+    # overlay 0, 0213a658
+    offset = 0x1DC78
+    overlay = bytearray(rom.arm9_overlays[0].data)
+
+    OVERLAY_INSTRUCTION_BYTES = ["5600a0e3", "1eff2fe1"]
+    get_value_patch = bytes.fromhex("".join(OVERLAY_INSTRUCTION_BYTES))
+    overlay[offset : offset + len(get_value_patch)] = get_value_patch
+    rom.arm9_overlays[0].data = bytes(overlay)
+    #  patch GetPartnerIndexFromFormId
+    #  don't know current impact of this...
+
+
+def code_patch_level_up_item(code_patches: CodePatch, slot_data):
+    if not slot_data.get("level_up_item"):
+        return
+    code_patches.in_place_arm9 += [
+        (
+            0x10E60,
+            0xE5_9F_00_04,
+        ),
+        (0x10E64, 0xE5_D0_00_00),
+        (0x10E68, 0xE1_2F_FF_1E),
+        (0x10E6C, data.ram_addresses["LEVEL_CAP"].first),
+    ]
+    """prevent level ups if level is above level cap"""
+    """Prevents issues if I fuck up changing the level cap"""
+
+    code_patches.in_place_overlay[1] += [
+        (0x02139CC4, 0xA3_A0_00_01),  # becomes ge
+        (0x02139CC8, 0xB3_A0_00_00),  # becomes lt
+        #
+        (0x021395D8, 0xA3_A0_00_01),  # becomes ge
+        (0x021395DC, 0xA5_84_00_20),  # becomes ge
+    ]
+
+
+def code_patch_national_dex_order(rom, slot_data):
+    if "National Dex order" not in slot_data.get("optional_patches", {}):
+        return
+    overlay_21 = bytearray(rom.arm9_overlays[21].data)
+
+    address = data.ram_addresses["BROWSER_MENU_ENTRIES"].first - 0x0211C9E0
+    copy = overlay_21[address : address + 270 * 12]
+    order = sorted([s for s in data.species.values()], key=lambda x: x.national_id)
+    for i, species in enumerate(order):
+        base = (species.browser_id - 1) * 12
+        base_new = i * 12
+
+        section = copy[base : base + 12]
+        section[:2] = species.national_id.to_bytes(2, "little")
+        overlay_21[address + base_new : address + base_new + 12] = section
+
+    rom.arm9_overlays[21].data = bytes(overlay_21)
+
+
+def code_patching(
     rom: Rom,
     world_package: str,
     prsoa_patch_instance: "PokemonRSOAPatch",
     files_dump: dict[str, bytes | bytearray],
     slot_data,
 ):
-    NOP_INSTRUCTION = 0xE1_A0_0000  # mov r0, r0
-    # NOP	00 F0 20 E3
-    # MOV R0, R0	00 00 A0 E1
-    arm9_patches = []
+    code_patches = CodePatch([], defaultdict(list))
 
-    """SO FAR THAT I KNOW, A arm9 patch is equivalent to its ram address but with 02.. padding"""
-    """instant text speed"""
-    # just forces it in, which means no custom text speeds are used anymore
-    if "Instant text" in slot_data.get("optional_patches", []):
-        arm9_patches += [
-            (0xA854, 0xE3A00000),
-            (0xA858, 0xE584009C),
-            (0xA85C, 0xEA000005),
-        ]
-
-    auto_text = slot_data.get("auto_text_patch", {})
-    advance_delay = auto_text.get("auto_advance", -1)
-    close_delay = auto_text.get("auto_close", -1)
-    """auto advance text & auto close text"""
-    if advance_delay != -1 or close_delay != -1:
-        if close_delay == -1:
-            close_delay = 0xFF
-        if advance_delay == -1:
-            advance_delay = 0xFF
-        """modifies checks related to the flag so it can be any positive number"""
-        """function auto advance and auto close, but means you can no longer press any inputs to continue.."""
-        """
-        dead space with this patch:
-        syscall enable auto advancetext
-        """
-        arm9_patches += [
-            # these patch in that the delay is automatically loaded in
-            (0x2C898, 0xEB_00_00_3F),  # bl SysCallDisableAutoAdvanceText
-            (0x31064, 0xEB_FF_EE_4D),  # bl SysCallDisableAutoAdvanceText
-            (0x31560, 0xEB_FF_ED_0E),  # bl SysCallDisableAutoAdvanceText
-            #  --- auto close and auto delay
-            (0x2C99C, 0xE5_90_04_90),  # ldr r0,[r0,#0x490]=>DAT_e3a0d791
-            (0x2C9A0, 0xE3_A0_40_01),  # mov r4, #0x1
-            (0x2C9A4, 0xE5_80_40_58),  # str r4,[r0,#0x58]
-            (0x2C9A8, 0xE5_80_40_64),  # str r4,[r0,#0x64]
-            (0x2C9AC, 0xE3_A0_40_00 | advance_delay),  # mov r4, #0x??
-            (0x2C9B0, 0xE5_80_40_5C),  # str r4,[r0,#0x5c]
-            (0x2C9B4, 0xE3_A0_40_00 | close_delay),  # mov r4, #0x??
-            (0x2C9B8, 0xE5_80_40_68),  # str r4,[r0,#0x68]
-            (0x2C9BC, 0xE1_2F_FF_1E),  # bx lr
-            #  ---
-            # these patch in that with a delay you can still advance manually
-            # makes use of the space freed in enableautoadvance and disableautoadvance
-            (0xA190, 0xEB_00_02_24),  # bl EnableAutoAdvanceTextWithDelay
-            (0xA194, NOP_INSTRUCTION),
-            (0xA198, NOP_INSTRUCTION),
-            # this makes the other version ALSO call the above
-            (0xA224, 0xEB_00_01_FF),  # bl Enable...
-            (0xA228, NOP_INSTRUCTION),
-            (0xA22C, NOP_INSTRUCTION),
-            # modified enable and disableautoadvance
-            (0xAA28, 0xE9_2D_40_00),  # stmdb sp!,{lr}
-            (0xAA2C, 0xE1_A0_00_04),  # mov r0, r4
-            (0xAA30, 0xEB_FF_FF_D1),  # bl IsPlayerPressingTextbox
-            (0xAA34, 0xE3_50_00_00),  # cmp r0,#0x0
-            (0xAA38, 0xC3_A0_00_00),  # movgt r0,#0x0
-            (0xAA3C, 0xC5_84_00_60),  # strgt r0,[r4,#60]
-            (0xAA40, 0xE8_BD_80_00),  # ldmia sp!,{pc}
-            #  auto close manually!!!!
-            (0x9EF0, 0x1A_00_00_06),  # bne LAB_02009F10
-            (0x9EF4, NOP_INSTRUCTION),
-            (0x9EF8, NOP_INSTRUCTION),
-        ]
-
-    """UNSURE which of these is really necessary, test better, but it does get called separate from the syscalls"""
-    if slot_data.get("rank_up_item"):
-        for i in [
-            0x19018,
-            0x19034,
-            0x19050,
-            0x1906C,
-            0x19088,
-            0x19088,
-            0x190C0,
-            0x190DC,
-            0x190F4,
-            0x19104,
-            0x1911C,
-            0x19130,
-            0x19138,
-        ]:
-            arm9_patches += [(i, NOP_INSTRUCTION)]
+    code_patch_instant_text(code_patches, slot_data)
+    code_patch_auto_close(code_patches, slot_data)
+    code_patch_rank_up_item(code_patches, slot_data)
+    code_patch_glow_color(code_patches, slot_data)
+    code_patch_level_up_item(code_patches, slot_data)
 
     if slot_data.get("capture_card_sanity"):
-        arm9_patches.append((0x16C8C, NOP_INSTRUCTION))
+        code_patches.in_place_arm9 += [(0x16C8C, NOP_INSTRUCTION)]
 
     arm9 = bytearray(rom.arm9)
-    overlay1 = bytearray(rom.arm9_overlays[1].data)
-
-    overlay1_patches = []
-
-    if slot_data.get("level_up_item"):
-        arm9_patches += [
-            (
-                0x10E60,
-                0xE5_9F_00_04,
-            ),
-            (0x10E64, 0xE5_D0_00_00),
-            (0x10E68, 0xE1_2F_FF_1E),
-            (0x10E6C, data.ram_addresses["LEVEL_CAP"].first),
-        ]
-        """prevent level ups if level is above level cap"""
-        """Prevents issues if I fuck up changing the level cap"""
-        overlay1_start = 0x0211C9E0
-        overlay1_patches += [
-            (0x02139CC4 - overlay1_start, 0xA3_A0_00_01),  # becomes ge
-            (0x02139CC8 - overlay1_start, 0xB3_A0_00_00),  # becomes lt
-            #
-            (0x021395D8 - overlay1_start, 0xA3_A0_00_01),  # becomes ge
-            (0x021395DC - overlay1_start, 0xA5_84_00_20),  # becomes ge
-        ]
-
-    for offset, instruction in arm9_patches:
+    for offset, instruction in code_patches.in_place_arm9:
         struct.pack_into("<I", arm9, offset, instruction)
 
-    for offset, instruction in overlay1_patches:
-        struct.pack_into("<I", overlay1, offset, instruction)
-
-    print(slot_data.get("optional_patches"))
-    if "National Dex order" in slot_data.get("optional_patches", {}):
-        overlay_21 = bytearray(rom.arm9_overlays[21].data)
-
-        address = data.ram_addresses["BROWSER_MENU_ENTRIES"].first - 0x0211C9E0
-        copy = overlay_21[address : address + 270 * 12]
-        order = sorted([s for s in data.species.values()], key=lambda x: x.national_id)
-        for i, species in enumerate(order):
-            base = (species.browser_id - 1) * 12
-            base_new = i * 12
-
-            section = copy[base : base + 12]
-            section[:2] = species.national_id.to_bytes(2, "little")
-            overlay_21[address + base_new : address + base_new + 12] = section
-
-        rom.arm9_overlays[21].data = bytes(overlay_21)
-
-    rom.arm9_overlays[1].data = bytes(overlay1)
+    for i, patches in code_patches.in_place_overlay.items():
+        overlay = bytearray(rom.arm9_overlays[i].data)
+        if i not in overlay_start:
+            raise ValueError("woopsie you forgot to define the overlay start !!!")
+        start = overlay_start[i]
+        for offset, instruction in patches:
+            struct.pack_into("<I", overlay, offset - start, instruction)
+        rom.arm9_overlays[i].data = bytes(overlay)
 
     """set last cleared mission for the beach fanfare too"""
     offset = 0x02011480 - 0x02000000
@@ -1694,54 +1792,9 @@ def code_patch(
     struct.pack_into("<I", arm9, offset, 0xE5_84_00_04)
     struct.pack_into("<I", arm9, offset + 8, 0x2A00_00_07)
 
+    """doing things full themselves"""
     """partners"""
-    partners = prsoa_patch_instance.files.get("partners.txt")
-    if partners:
-        partners = orjson.loads(partners)
-        offset = 0x02034F9C - 0x02000000
-        ARM_INSTRUCTION_BYTES = [
-            "0214A0E3",  # 02034F9C: mov   r1, #0x02000000
-            "0d1981e3",  # 02034FA0: orr   r1, r1, #0x34000
-            "0f1c81e3",  # 02034fa8: orr   r1,r1,#0xf00
-            "D81081E3",  # 02034FA4: orr   r1, r1, #0xd8        (r1 = 0x02034FD8)
-            "0020A0E3",  # 02034FA8: mov   r2, #0x0
-            "B030D1E1",  # 02034FAC: ldrh  r3, [r1, #0]
-            "021081E2",  # 02034FB0: add   r1, r1, #0x2
-            "030050E1",  # 02034FB4: cmp   r0, r3
-            "0100A003",  # 02034FB8: moveq r0, #0x1
-            "1EFF2F01",  # 02034FBC: bxeq  lr
-            "012082E2",  # 02034FC0: add   r2, r2, #0x1
-            "120052E3",  # 02034FC4: cmp   r2, #0x12
-            "F7FFFF1A",  # 02034FC8: bne   0x02034FAC
-            "0000A0E3",  # 02034FCC: mov   r0, #0x0
-            "1EFF2FE1",  # 02034FD0: bx    lr
-        ]
-        code_bytes = bytes.fromhex("".join(ARM_INSTRUCTION_BYTES))
-
-        if slot_data.get("randomize_partners") == RandomizePartners.option_starter_only:
-            #  TODO fix back!!!
-            partner_ids = [311, 312, 313] + partners[3:]
-        else:
-            partner_ids = list(range(311, 328))
-        table_bytes = struct.pack(
-            f"<{len(partner_ids)}H",
-            *partner_ids,
-        )
-
-        is_partner_patch = code_bytes + table_bytes
-
-        arm9[offset : offset + len(is_partner_patch)] = is_partner_patch
-
-        # improve patch quality
-        # overlay 0, 0213a658
-        offset = 0x1DC78
-        overlay = bytearray(rom.arm9_overlays[0].data)
-
-        OVERLAY_INSTRUCTION_BYTES = ["5600a0e3", "1eff2fe1"]
-        get_value_patch = bytes.fromhex("".join(OVERLAY_INSTRUCTION_BYTES))
-        overlay[offset : offset + len(get_value_patch)] = get_value_patch
-        rom.arm9_overlays[0].data = bytes(overlay)
-        #  patch GetPartnerIndexFromFormId
-        #  don't know current impact of this...
+    code_patch_partners(rom, arm9, prsoa_patch_instance, slot_data)
+    code_patch_national_dex_order(rom, slot_data)
 
     rom.arm9 = bytes(arm9)
