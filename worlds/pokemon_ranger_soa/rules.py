@@ -44,6 +44,7 @@ from .options import (
     GoalKeys,
     PartnerSanity,
     CaptureCardSanity,
+    UniversalTrackerDeferredEvents,
 )
 
 if TYPE_CHECKING:
@@ -77,11 +78,19 @@ def get_location(world: PokemonRSOA, location: str) -> Location:
     return world.multiworld.get_location(location, world.player)
 
 
-def get_deferred_event(world: PokemonRSOA) -> bool:
-    return (
-        hasattr(world.multiworld, "re_gen_passthrough")
-        and getattr(world.multiworld, "enforce_deferred_connections", "off") != "off"
-    )
+def get_deferred_event(world: PokemonRSOA, rule: Rule) -> Rule:
+    if not hasattr(world.multiworld, "re_gen_passthrough"):
+        return rule
+    if getattr(world.multiworld, "enforce_deferred_connections", "off") == "off":
+        return rule
+    option = world.options.deferred_events
+    if option == UniversalTrackerDeferredEvents.option_off:
+        return rule
+    elif option == UniversalTrackerDeferredEvents.option_out_of_logic:
+        return rule & Has(world.glitches_item_name)
+    elif option == UniversalTrackerDeferredEvents.option_hidden:
+        return False_()
+    raise ValueError(f"Option: {option} is not a valid value for deferred events")
 
 
 def set_all_rules(world: PokemonRSOA) -> None:
@@ -258,18 +267,6 @@ def set_all_rules(world: PokemonRSOA) -> None:
     for i, rule_func in goal_based_rules.items():
         if i <= up_to_mission:
             rule_func(world)
-
-    if (
-        hasattr(world.multiworld, "re_gen_passthrough")
-        and getattr(world.multiworld, "enforce_deferred_connections", "off") != "off"
-    ):
-        glitches = world.glitches_item_name
-        player = world.player_name
-        for i in range(2, world.options.mission_clear_target.value - 1):
-            # get_location(world, get_mission_event(i)).access_rule = (
-            #     lambda state: state.has(glitches, player)
-            # )
-            world.set_rule(get_location(world, get_mission_event(i)), Has(glitches))
 
     set_completion_condition(world)
 
@@ -476,7 +473,7 @@ def set_mission_1_and_2_rules(world: PokemonRSOA):
     world.set_rule(get_location(world, mission_2), can_complete)
     world.set_rule(
         get_location(world, get_mission_event(2)),
-        can_complete,
+        get_deferred_event(world, can_complete),
     )
 
 
@@ -613,15 +610,20 @@ def set_mission_3_rules(world: PokemonRSOA):
 
     """Mission 3 complete"""
 
-    for loc in [data.locations["MISSION_03"].label, get_mission_event(3)]:
-        world.set_rule(
-            get_location(world, loc),
-            burning_log
-            & completed_mimi
-            & all_maps.can_use_field_move(
-                FieldMove(category=FieldMoveCategory.RAIN_DANCE, level=1)
-            ),
+    complete_rule = (
+        burning_log
+        & completed_mimi
+        & all_maps.can_use_field_move(
+            FieldMove(category=FieldMoveCategory.RAIN_DANCE, level=1)
         )
+    )
+    world.set_rule(
+        get_location(world, data.locations["MISSION_03"].label), complete_rule
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(3)),
+        get_deferred_event(world, complete_rule),
+    )
 
 
 def set_mission_4_rules(world: PokemonRSOA):
@@ -889,10 +891,14 @@ def set_mission_4_rules(world: PokemonRSOA):
                 & all_maps.can_destroy_target("m009_011", 0),
             )
 
-    for loc in [data.locations["MISSION_04"].label, get_mission_event(4)]:
-        world.set_rule(
-            get_location(world, loc), Has(PREvent.RESCUE_PUELTOWN.event_name)
-        )
+    can_complete = Has(PREvent.RESCUE_PUELTOWN.event_name)
+    world.set_rule(
+        get_location(world, data.locations["MISSION_04"].label), can_complete
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(4)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_5_rules(world: PokemonRSOA):
@@ -994,12 +1000,14 @@ def set_mission_5_rules(world: PokemonRSOA):
 
     """m011_005"""
 
-    for loc in [data.locations["MISSION_05"].label, get_mission_event(5)]:
-        world.set_rule(
-            get_location(world, loc),
-            # CanReachLocation(get_instance_capture("m011_005", 5)),
-            CanReachEntrance(get_pokemon_instance(world, "m011_005", 5).name),
-        )
+    can_complete = CanReachEntrance(get_pokemon_instance(world, "m011_005", 5).name)
+    world.set_rule(
+        get_location(world, data.locations["MISSION_05"].label), can_complete
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(5)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_6_rules(world: PokemonRSOA):
@@ -1202,11 +1210,15 @@ def set_mission_6_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.RAMPARDOS.event_name),
         can_access_mission_complete,
     )
-    for loc in [data.locations["MISSION_06"].label, get_mission_event(6)]:
-        world.set_rule(
-            get_location(world, loc),
-            can_access_mission_complete,  # TODO add strength check
-        )
+
+    world.set_rule(
+        get_location(world, data.locations["MISSION_06"].label),
+        can_access_mission_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(6)),
+        get_deferred_event(world, can_access_mission_complete),
+    )
 
     #  TODO fix this (but works for now)
     for i in range(5):
@@ -1378,11 +1390,15 @@ def set_mission_8_rules(world: PokemonRSOA):
         pass
     world.set_rule(get_connection(world, "m020_008", "m020_008"), False_())
 
-    for loc in [data.locations["MISSION_08"].label, get_mission_event(8)]:
-        world.set_rule(
-            get_location(world, loc),
-            may_enter_ship & Has(get_mission_event(7)),  # add strength check?
-        )
+    can_complete = may_enter_ship & Has(get_mission_event(7))
+    world.set_rule(
+        get_location(world, data.locations["MISSION_08"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(8)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_9_rules(world: PokemonRSOA):
@@ -1577,13 +1593,15 @@ def set_mission_9_rules(world: PokemonRSOA):
 
     world.set_rule(get_connection(world, "npc_m022_004", "m004_006"), False_())
 
-    for loc in [data.locations["MISSION_09"].label, get_mission_event(9)]:
-        world.set_rule(
-            get_location(world, loc),
-            CanReachRegion(
-                world.modified_regions["m022_004"].HUMAN_NAME
-            ),  # add strength check?
-        )
+    can_complete = CanReachRegion(world.modified_regions["m022_004"].HUMAN_NAME)
+    world.set_rule(
+        get_location(world, data.locations["MISSION_09"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(9)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_10_rules(world: PokemonRSOA):
@@ -1727,12 +1745,15 @@ def set_mission_10_rules(world: PokemonRSOA):
 
     world.set_rule(get_connection(world, "m028_023", "m025_002"), False_())
 
-    for loc in [data.locations["MISSION_10"].label, get_mission_event(10)]:
-        world.set_rule(
-            get_location(world, loc),
-            True_(),
-            #  strength level or something
-        )
+    can_complete = True_()
+    world.set_rule(
+        get_location(world, data.locations["MISSION_10"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(10)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_11_rules(world: PokemonRSOA):
@@ -1848,12 +1869,15 @@ def set_mission_11_rules(world: PokemonRSOA):
         # and has 2 drifblim
     )
 
-    for loc in [data.locations["MISSION_11"].label, get_mission_event(11)]:
-        world.set_rule(
-            get_location(world, loc),
-            True_(),
-            #  strength level or something
-        )
+    can_complete = True_()
+    world.set_rule(
+        get_location(world, data.locations["MISSION_11"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(11)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_12_rules(world: PokemonRSOA):
@@ -1962,20 +1986,25 @@ def set_mission_12_rules(world: PokemonRSOA):
         all_maps.can_destroy_target("m029_004", 0),
     )
 
-    #  I could add more rules to all traps, but surely I'll just rework/revisit this before I randomize the targets :)
-    for loc in [data.locations["MISSION_12"].label, get_mission_event(12)]:
-        world.set_rule(
-            get_location(world, loc),
-            all_maps.can_destroy_target("m029_003", 3)
-            & all_maps.can_destroy_target("m029_003", 7)
-            & all_maps.can_destroy_target("m029_001", 17),
-            #  strength level or something
-        )
-
     try:
         world.set_rule(get_connection(world, "m029_001", "m029_009"), False_())
     except KeyError:
         pass
+
+    #  I could add more rules to all traps, but surely I'll just rework/revisit this before I randomize the targets :)
+    can_complete = (
+        all_maps.can_destroy_target("m029_003", 3)
+        & all_maps.can_destroy_target("m029_003", 7)
+        & all_maps.can_destroy_target("m029_001", 17)
+    )
+    world.set_rule(
+        get_location(world, data.locations["MISSION_12"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(12)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_13_rules(world: PokemonRSOA):
@@ -2037,12 +2066,15 @@ def set_mission_13_rules(world: PokemonRSOA):
     #  there's a bunch of extra connections that shouldn't exist in reality.
     #  however, I don't care enough to mark those as False_()
 
-    for loc in [data.locations["MISSION_13"].label, get_mission_event(13)]:
-        world.set_rule(
-            get_location(world, loc),
-            True_(),
-            #  strength level or something
-        )
+    can_complete = True_()
+    world.set_rule(
+        get_location(world, data.locations["MISSION_13"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(13)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_14_rules(world: PokemonRSOA):
@@ -2142,12 +2174,15 @@ def set_mission_14_rules(world: PokemonRSOA):
         can_do_quests,
     )
 
-    for loc in [data.locations["MISSION_14"].label, get_mission_event(14)]:
-        world.set_rule(
-            get_location(world, loc),
-            True_(),
-            #  strength level or something
-        )
+    can_complete = True_()
+    world.set_rule(
+        get_location(world, data.locations["MISSION_14"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(14)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_15_rules(world: PokemonRSOA):
@@ -2201,12 +2236,15 @@ def set_mission_15_rules(world: PokemonRSOA):
             Has(get_mission_event(14)),
         )
 
-    for loc in [data.locations["MISSION_15"].label, get_mission_event(15)]:
-        world.set_rule(
-            get_location(world, loc),
-            Has(get_mission_event(14)),
-            #  strength level or something
-        )
+    can_complete = Has(get_mission_event(14))
+    world.set_rule(
+        get_location(world, data.locations["MISSION_15"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(15)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_mission_16_rules(world: PokemonRSOA):
@@ -2366,12 +2404,15 @@ def set_mission_16_rules(world: PokemonRSOA):
         except KeyError:
             pass
 
-    for loc in [data.locations["MISSION_16"].label, get_mission_event(16)]:
-        world.set_rule(
-            get_location(world, loc),
-            True_(),
-            #  strength level or something
-        )
+    can_complete = True_()
+    world.set_rule(
+        get_location(world, data.locations["MISSION_16"].label),
+        can_complete,
+    )
+    world.set_rule(
+        get_location(world, get_mission_event(16)),
+        get_deferred_event(world, can_complete),
+    )
 
 
 def set_completion_condition(world) -> None:

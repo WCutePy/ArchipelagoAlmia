@@ -1,7 +1,7 @@
 import dataclasses
 import struct
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, List, Tuple, Dict
+from typing import TYPE_CHECKING, Any, List, Tuple, Dict, Optional
 
 from orjson import orjson
 
@@ -12,7 +12,6 @@ from ..options import RandomizePartners, CaptureCardSanity, GlowColour, GLOW_OPT
 
 if TYPE_CHECKING:
     from ..rom import PokemonRSOAPatch
-
 
 NOP_INSTRUCTION = 0xE1_A0_0000  # mov r0, r0
 
@@ -28,8 +27,44 @@ class ScriptMods:
     SYSTEM_PATCHES: defaultdict[Any, list]
     EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
 
+    def write_in_place_patches(self, rom):
+        for eventrect, writes in self.EVENTRECT_PATCHES.items():
+            base_num = eventrect.strip("EventRect")[0:3]
+            file_name = f"/data/Script/field/eventrect/er{base_num}/{eventrect}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
 
-overlay_start: Dict[int, int] = {1: 0x0211C9E0}
+        for npc, writes in self.NPC_PATCHES.items():
+            base_num = npc // 1000
+            file_name = f"/data/Script/field/npc/n{base_num:03}/Npc{npc:06}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+        for area_num, writes in self.AREA_PATCHES.items():
+            file_name = f"/data/Script/area/m{area_num:03}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+        for map_name, writes in self.FIELD_MAP_PATCHES.items():
+            area = map_name.split("_")[0]
+            file_name = f"/data/Script/field/map/{area}/{map_name}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+        for chapter, writes in self.CHAPTER_PATCHES.items():
+            file_name = f"/data/Script/chapter/{chapter}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+        for chapter, writes in self.QUEST_PATCHES.items():
+            file_name = f"/data/Script/quest/{chapter}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+        for category, values in self.EDITED_MES.items():
+            for file, file_json in values.items():
+                json_to_mes(rom, file_json, category, file)
+
+        for system, writes in self.SYSTEM_PATCHES.items():
+            file_name = f"/data/Script/system/{system}.fsb"
+            patch_script_in_place_four_bytes(rom, file_name, writes)
+
+
+overlay_start: Dict[int, int] = {0: 0x0211C9E0, 1: 0x0211C9E0}
 
 
 @dataclasses.dataclass
@@ -129,7 +164,12 @@ def push_national(form_id: int) -> int:
     return data.form_id_to_species[form_id].national_id << 16 | 0x10
 
 
-def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
+def scripts_random_pokemon_encounters(
+    prsoa_patch_instance, mods: ScriptMods, slot_data
+):
+    if not bool(slot_data["randomize_pokemon"]):
+        return
+
     try:
         script_mons = orjson.loads(
             prsoa_patch_instance.get_file("modified_script_mons.json")
@@ -286,19 +326,6 @@ def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
             (4788, m.npcs[2]["id"] << 16 | 0x10),
             # PUSH 82		; @4790
             (4790, m.npcs[3]["id"] << 16 | 0x10),
-            #
-            # (4657, 0x0),
-            # (4658, 0x0),
-            # (4659, 0x0),
-            # (4660, 0x0),
-            # (4661, 0x0),
-            # (4662, 0x0),
-            # (4663, 0x0),
-            # (4664, 0x0),
-            # (4665, 0x0),
-            # (4686, 0x0),
-            # (4701, 0x0),
-            # (4716, 0x0),
         ]
     m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_003")
     if m:
@@ -706,7 +733,9 @@ def patch_random_pokemon(prsoa_patch_instance, mods: ScriptMods):
         ]
 
 
-def patch_staraptor(mods: ScriptMods):
+def scripts_staraptor(mods: ScriptMods, slot_data):
+    if "Early Staraptor" not in slot_data.get("optional_patches", []):
+        return
     m003_st = [
         2,
         3,
@@ -757,7 +786,10 @@ def patch_staraptor(mods: ScriptMods):
         ]
 
 
-def patch_random_partner(mods: ScriptMods, partners: list[int]):
+def scripts_random_partners(mods: ScriptMods, prsoa_patch_instance):
+    partners: list[int] = prsoa_patch_instance.files.get("partners.txt")
+    if not partners:
+        return
     starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
 
     mods.CHAPTER_PATCHES["c013"] += [
@@ -908,7 +940,10 @@ def patch_random_partner(mods: ScriptMods, partners: list[int]):
     ]
 
 
-def patch_partner_as_item(mods: ScriptMods):
+def scripts_partner_as_item(mods: ScriptMods, slot_data):
+    unlock_partner_as_items = slot_data.get("partner_sanity")
+    if not unlock_partner_as_items:
+        return
     mods.CHAPTER_PATCHES["c029"] += [(4914, 0x0), (4915, 0x0)]
 
     mods.CHAPTER_PATCHES["c036"] += [(2772, 0x0), (2773, 0x0)]
@@ -976,9 +1011,16 @@ def patch_partner_as_item(mods: ScriptMods):
     ]
 
 
-def patch_auto_advance_auto_close(rom, mods: ScriptMods, slot_data):
+def scripts_auto_advance_auto_close(mods: ScriptMods, slot_data):
     """disable auto close and disable auto advance"""
     """enable auto close and enable auto advance"""
+
+    auto_text = slot_data.get("auto_text_patch", {})
+    advance_delay = auto_text.get("auto_advance", -1)
+    close_delay = auto_text.get("auto_close", -1)
+    """auto advance text & auto close text"""
+    if advance_delay == -1 and close_delay == -1:
+        return
 
     mods.AREA_PATCHES[5] += [
         (567, 0x0),
@@ -1020,8 +1062,13 @@ def patch_auto_advance_auto_close(rom, mods: ScriptMods, slot_data):
     mods.SYSTEM_PATCHES |= {"system": [(1580, 0x0), (1581, 0x0)]}
 
 
-def patch_capture_card_sanity(rom, mods: ScriptMods):
+def scripts_capture_card_sanity(mods: ScriptMods, slot_data):
     """TODO figure out if settings var 4 requires incrementing for Celebi quest!"""
+    if (
+        slot_data.get("capture_card_sanity", CaptureCardSanity.option_vanilla)
+        == CaptureCardSanity.option_vanilla
+    ):
+        return
 
     mods.SYSTEM_PATCHES["system"] += [
         #  Alloc 1 -> push 0
@@ -1035,34 +1082,7 @@ def patch_capture_card_sanity(rom, mods: ScriptMods):
     ]
 
 
-def patch(
-    rom: Rom,
-    world_package: str,
-    prsoa_patch_instance: "PokemonRSOAPatch",
-    files_dump: dict[str, bytes | bytearray],
-) -> None:
-    """
-    Most patches are static in size, and are
-    meant to be executed before any patches
-    changing the size of script files.
-    """
-
-    slot_data = orjson.loads(prsoa_patch_instance.get_file("slot_data.json"))
-    random_pokemon: bool = bool(slot_data["randomize_pokemon"])
-
-    code_patching(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
-
-    mods = ScriptMods(
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(lambda: defaultdict(dict)),
-    )
-
+def scripts_skip_school(rom, mods: ScriptMods, slot_data, prsoa_patch_instance):
     """Skip school"""
     if "Skip School" in slot_data.get("optional_patches", []):
         from ._data import c016
@@ -1110,6 +1130,10 @@ def patch(
             mes[3] = mes[3].replace("Munchlax", munch.name)
 
         json_to_mes(rom, mes, "chapter", "chapter020_mes_us")
+
+
+def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instance):
+    random_pokemon: bool = bool(slot_data["randomize_pokemon"])
 
     """to not have bidoof set in the broswer..."""
     mods.CHAPTER_PATCHES["c021"] += [
@@ -1193,12 +1217,12 @@ def patch(
     but should not stay this way in the future.
     There is a chunk of code that can be replaced to require her
     to get multiple happiny, potentially in place.
-    
+
     This patch means the 3 happiny will not get disabled,
     and stay present and stay even in chapter 27.
     They will stay marked missable and randomized
     for now, but this is something to keep in mind
-    
+
     It's also possible to make you need to capture 3
     happiny at the exact time, that code is currently
     commented out.
@@ -1310,14 +1334,19 @@ def patch(
         variable to let the client communicate that the ship can be enterd.
         """
         mods.EVENTRECT_PATCHES["EventRect001005"] += [
-            #  PUSH 0		; @27 -> push 2
-            (27, 0x00_02_00_10),
-            #  IS_EQ 		; @28 -> IS_GE
-            (28, 0x00_0F_00_16),
+            #  PUSH 19		; @24  -> nop
+            (24, 0x0),
+            #  get_settings_variable -> get_chapter
+            (25, 0x08_9B_00_01),
+            #  PUSH 0		; @27 -> PUSH 39
+            (27, 0x00_27_00_10),
+            #  IS_GT
+            (28, 0x00_0E_00_16),
         ]
         mods.CHAPTER_PATCHES["c039"] += [
-            # PUSH 1		; @16753 -> PUSH 2
-            (16753, 0x00_02_00_10)
+            # PUSH 1		; @16753 -> NOP
+            (16753, 0x0),
+            (16754, 0x0),
         ]
 
         file_name = "/data/Script/field/eventrect/er019/EventRect019011.fsb"
@@ -1461,92 +1490,74 @@ def patch(
             (151, 0x00_00_00_10),
         ]
 
-    """partner patches"""
-    partners = prsoa_patch_instance.files.get("partners.txt")
-    if partners:
-        patch_random_partner(mods, orjson.loads(partners))
 
-    unlock_partner_as_items = slot_data.get("partner_sanity")
-    if unlock_partner_as_items:
-        patch_partner_as_item(mods)
+def script_ranger_rank(mods: ScriptMods, slot_data):
+    if not slot_data.get("rank_up_item"):
+        return
+    for ch, instr in [
+        ("c024", 1198),
+        ("c027", 1156),
+        ("c029", 8081),
+        ("c033", 4198),
+        ("c043", 13712),
+        ("c048", 8416),
+        ("c052", 1288),
+        ("c054", 12254),
+        ("c059", 5964),
+        ("c069", 1921),
+    ]:
+        mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
 
-    """ranger rank"""
-    if slot_data.get("rank_up_item"):
-        for ch, instr in [
-            ("c024", 1198),
-            ("c027", 1156),
-            ("c029", 8081),
-            ("c033", 4198),
-            ("c043", 13712),
-            ("c048", 8416),
-            ("c052", 1288),
-            ("c054", 12254),
-            ("c059", 5964),
-            ("c069", 1921),
-        ]:
-            mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
 
+def script_styler_rank(mods: ScriptMods, slot_data):
     """styler type"""
-    if slot_data.get("styler_model_item"):
-        for ch, instr in [("c021", 2331), ("c043", 1805)]:
-            mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
+    if not slot_data.get("styler_model_item"):
+        return
+    for ch, instr in [("c021", 2331), ("c043", 1805)]:
+        mods.CHAPTER_PATCHES[ch] += [(instr, 0x0), (instr + 1, 0x0)]
 
-    """staraptor"""
-    if "Early Staraptor" in slot_data.get("optional_patches", []):
-        patch_staraptor(mods)
 
-    """auto close text"""
-    auto_text = slot_data.get("auto_text_patch", {})
-    advance_delay = auto_text.get("auto_advance", -1)
-    close_delay = auto_text.get("auto_close", -1)
-    """auto advance text & auto close text"""
-    if advance_delay != -1 or close_delay != -1:
-        patch_auto_advance_auto_close(rom, mods, slot_data)
+def patch(
+    rom: Rom,
+    world_package: str,
+    prsoa_patch_instance: "PokemonRSOAPatch",
+    files_dump: dict[str, bytes | bytearray],
+) -> None:
+    """
+    Most patches are static in size, and are
+    meant to be executed before any patches
+    changing the size of script files.
+    """
 
-    """capture card sanity"""
-    if (
-        slot_data.get("capture_card_sanity", CaptureCardSanity.option_vanilla)
-        != CaptureCardSanity.option_vanilla
-    ):
-        patch_capture_card_sanity(rom, mods)
+    slot_data = orjson.loads(prsoa_patch_instance.get_file("slot_data.json"))
 
-    if random_pokemon:
-        patch_random_pokemon(prsoa_patch_instance, mods)
+    code_patching(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
 
-    for eventrect, writes in mods.EVENTRECT_PATCHES.items():
-        base_num = eventrect.strip("EventRect")[0:3]
-        file_name = f"/data/Script/field/eventrect/er{base_num}/{eventrect}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
+    mods = ScriptMods(
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(list),
+        defaultdict(lambda: defaultdict(dict)),
+    )
+    """mostly in place patches"""
+    script_base_archipelago(rom, mods, slot_data, prsoa_patch_instance)
+    scripts_random_partners(mods, prsoa_patch_instance)
+    scripts_partner_as_item(mods, slot_data)
+    script_ranger_rank(mods, slot_data)
+    scripts_staraptor(mods, slot_data)
+    script_styler_rank(mods, slot_data)
+    scripts_auto_advance_auto_close(mods, slot_data)
+    scripts_capture_card_sanity(mods, slot_data)
+    scripts_random_pokemon_encounters(prsoa_patch_instance, mods, slot_data)
 
-    for npc, writes in mods.NPC_PATCHES.items():
-        base_num = npc // 1000
-        file_name = f"/data/Script/field/npc/n{base_num:03}/Npc{npc:06}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
+    """replaces chapter 20, but also used the patcher"""
+    scripts_skip_school(rom, mods, slot_data, prsoa_patch_instance)
 
-    for area_num, writes in mods.AREA_PATCHES.items():
-        file_name = f"/data/Script/area/m{area_num:03}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
-
-    for map_name, writes in mods.FIELD_MAP_PATCHES.items():
-        area = map_name.split("_")[0]
-        file_name = f"/data/Script/field/map/{area}/{map_name}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
-
-    for chapter, writes in mods.CHAPTER_PATCHES.items():
-        file_name = f"/data/Script/chapter/{chapter}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
-
-    for chapter, writes in mods.QUEST_PATCHES.items():
-        file_name = f"/data/Script/quest/{chapter}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
-
-    for category, values in mods.EDITED_MES.items():
-        for file, file_json in values.items():
-            json_to_mes(rom, file_json, category, file)
-
-    for system, writes in mods.SYSTEM_PATCHES.items():
-        file_name = f"/data/Script/system/{system}.fsb"
-        patch_script_in_place_four_bytes(rom, file_name, writes)
+    mods.write_in_place_patches(rom)
 
 
 def code_patch_glow_color(code_patches: CodePatch, slot_data):
@@ -1565,6 +1576,75 @@ def code_patch_glow_color(code_patches: CodePatch, slot_data):
         (0x2EC3C, colors[2] | colors[3] << 16),
         (0x2EC40, colors[4] | colors[5] << 16),
         (0x2EC44, colors[6] | 0x00 << 16),
+    ]
+
+    #  frees out 16 lines of code!!!
+    #  the first 12 free lines are used by code_patch_syscall_object_drop_down_equivalent !!!
+
+
+def code_patch_syscall_object_drop_down_equivalent(code_patches: CodePatch, slot_data):
+    # random_pokemon: bool = bool(slot_data["randomize_pokemon"])
+    # if not random_pokemon:
+    #     return
+
+    set_height_addr = 0x2EC48
+    move_height_addr = 0x2EC5C
+    move_height_c_addr = 0x2EC68
+    code_patches.in_place_arm9 += [
+        #  Patches UpdateObjectHeightMove to stricty accept 0x1 as a valid flag (opens up space for variables)
+        #  should be a fully safe change
+        (0x123B8, 0xE3_50_00_01),  # cmp r0, #0x1
+        (0x123BC, 0x18_BD_80_10),  # ldmiane sp!,{r4,pc}
+        #  Patches SyscallSetObjectHeight to store the original height in change_height flag
+        #  should be safe, --- requires 5 lines of code ---
+        (0x2D958, 0x1B_00_04_BA),  # blne 0x0202EC48
+        (set_height_addr, 0xE5_90_40_8C),  # ldr r4,[r0,#0x8c]
+        (set_height_addr + 4, 0xE2_84_40_02),  # add r4,r4,#0x2
+        (set_height_addr + 8, 0xE5_80_40_90),  # str r4,[r0,#0x90]
+        (set_height_addr + 12, 0xE5_80_10_8C),  # str r1,[r0,#0x8c]
+        (set_height_addr + 16, 0xE1_2F_FF_1E),  # bx lr
+        #  Patches SyscallMoveObjectHeight to load the height from the change_height flag into r1
+        # -- 3 lines of code ---
+        (0x2DD78, 0xEB_00_03_B7),  # bl 0x0202ec5c
+        (move_height_addr, 0xE5_90_10_90),  # ldr r1,[r0,#90]
+        (move_height_addr + 4, 0xE2_41_10_02),  # sub r1,r1,#0x2
+        (move_height_addr + 8, 0xE1_2F_FF_1E),  # bx lr
+        #
+        #  Patches SyscallObjectHeightOnGround to check for the changing_height flag rather
+        #  than its actual height. Could be unsafe and break certain uses of it!!!
+        (0x2D208, 0xEB_00_06_96),  # bl 0x0202EC68
+        (move_height_c_addr, 0xE5_92_10_90),  # ldr r1,[r2,#0x90]
+        (move_height_c_addr + 4, 0xE3_51_00_01),  # cmp r1, #0x1
+        (move_height_c_addr + 8, 0x01_A0_16_01),  # moveq r1,r1, lsl #0xc
+        (move_height_c_addr + 12, 0xE1_2F_FF_1E),  # bx lr
+    ]
+
+    """
+    #  Patches MaybeFloatingObjectsUpAndDown so that objects
+    #  whose height is changing don't get affected by anything in this function
+    #  Unknown how much this truly impacts regular behaviour besides adding a couple cycles to
+    #  the core function, but in general this should ONLY affect the game with use of the syscalls above
+    #  I decided a case where maybe_drawn_object_attr could not be loaded to let execute that
+    #  --- 10 lines of code ---
+    #  invalidates Syscall 2, 56 SyscallSetObjectHiddenUnused
+    #  the first line of code is available to place a new syscall there with a b
+    #  plenty of empty lines after for more, could have placed the whole patch here probably tehee
+    """
+    code_patches.in_place_overlay[0] += [
+        (0x02158988, 0xEA_FB_52_AF),  # b 0x0202d44c
+    ]
+    floating_patch = 0x2D44C
+    code_patches.in_place_arm9 += [
+        (floating_patch, 0xE5_90_10_48),  # ldr r1,[r0,#0x48]
+        (floating_patch + 4, 0xE5_91_10_08),  # ldr r1,[r1,#0x8]
+        (floating_patch + 8, 0xE3_51_00_00),  # cmp r1,#0x0
+        (floating_patch + 12, 0x15_91_10_0C),  # ldrne r1,[r1,#0xc]
+        (floating_patch + 16, 0x13_51_00_00),  # cmpne r1,#0x0
+        (floating_patch + 20, 0x15_91_10_90),  # ldrne r1,[r1,#0x90]
+        (floating_patch + 24, 0x13_51_00_00),  # cmpne r1,#0x0
+        (floating_patch + 28, 0x09_2D_40_10),  # stmdbeq sp!,{r4,lr}
+        (floating_patch + 32, 0x0A_04_AD_46),  # beq 0x0215898c
+        (floating_patch + 36, 0xE1_2F_FF_1E),  # bx lr
     ]
 
 
@@ -1764,10 +1844,14 @@ def code_patching(
 ):
     code_patches = CodePatch([], defaultdict(list))
 
+    #  always patches
+    code_patch_glow_color(code_patches, slot_data)
+    code_patch_syscall_object_drop_down_equivalent(code_patches, slot_data)
+
+    #  conditionally patches
     code_patch_instant_text(code_patches, slot_data)
     code_patch_auto_close(code_patches, slot_data)
     code_patch_rank_up_item(code_patches, slot_data)
-    code_patch_glow_color(code_patches, slot_data)
     code_patch_level_up_item(code_patches, slot_data)
 
     if slot_data.get("capture_card_sanity"):
@@ -1782,8 +1866,12 @@ def code_patching(
         if i not in overlay_start:
             raise ValueError("woopsie you forgot to define the overlay start !!!")
         start = overlay_start[i]
-        for offset, instruction in patches:
-            struct.pack_into("<I", overlay, offset - start, instruction)
+        try:
+            for offset, instruction in patches:
+                struct.pack_into("<I", overlay, offset - start, instruction)
+        except:
+            print(i, offset, instruction)
+            raise
         rom.arm9_overlays[i].data = bytes(overlay)
 
     """set last cleared mission for the beach fanfare too"""

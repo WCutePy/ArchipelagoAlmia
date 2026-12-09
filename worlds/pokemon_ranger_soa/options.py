@@ -621,6 +621,94 @@ class TrapDistribution(OptionCounter):
     default = {trap: 100 for trap in ALL_TRAPS} | {"Party replaced": 40}
 
 
+AUTO_TEXT_OPTIONS = ["auto_advance", "auto_close"]
+
+
+class UniversalTrackerDeferredEvents(Choice):
+    """
+    Determines how universal tracker shows what is possible
+    to do beyond the mission you are currently doing.
+    Each setting will be explained given the following example;
+
+    You are doing "mission 2, Marine Cave", and are able to complete
+    "mission 5, Recover a Key from Sharpedo!" because you have all required field moves.
+
+    - off: Every reachable location in logic between missions 2 and 6
+        are shown as in logic. Locations beyond your combat level are shown as out of logic.
+    - out_of_logic: Every reachable location past mission 2 is shown as out of logic,
+        including the mission clears. After completing mission 2, locations in mission 3
+        are moved from out of logic to in logic if you have their required combat level.
+    - hidden: Every reachable location beyond your current mission objective is not shown in Universal Tracker.
+        Every location displayed is reachable before or during completing your current mission.
+        After completing mission 2, reachable locations in mission 3 are added to the tracker page.
+        Locations that are beyond your current combat level are added as out of logic.
+
+    The option to choose is up to preference, in an asyc out_of_logic and off can give a clear image
+    of what is possible in your session, while in a sync out_of_logic and hidden give a clearer image of what
+    you need to do before moving to the next mission.
+    """
+
+    auto_display_name = True
+
+    option_off = 0
+    option_out_of_logic = 1
+    option_hidden = 2
+
+    default = option_out_of_logic
+
+
+class AutoTextPatch(OptionCounter):
+    """
+    A patch that automatically advances textboxes and closes them
+    even without any input. Still allows manually advancing for faster.
+    Leave both at -1 to not use this patch.
+    0 is the minimal value, instantly advancing and closing text,
+    255 is the maximum allowed, and the slowest
+
+    a value of 160 is around ~5 seconds (rough estimate at normal speed)
+    If one of the two is -1 it will be set to the max instead.
+    A custom command exists that allows adjusting the values
+    in session if it is turned on.
+    """
+
+    min = -1
+    max = 0xFF
+    valid_keys = frozenset(AUTO_TEXT_OPTIONS)
+    default = {op: -1 for op in AUTO_TEXT_OPTIONS}
+
+
+GLOW_OPTIONS = ("player", "wild", "npc", "partner", "target", "unk5", "unk6")
+
+
+class GlowColour(OptionCounter):
+    """
+    A patch that allows modifying and randomizing
+    the glow colour for the different objects in the
+    game. A value of -1 will get a random value
+    Glowing happens in a gradient from white to the specified color in (likely) RGB555
+
+    -1: random
+    0x0000 (0): black
+    0x001F (31): red
+    0x03F0 (1008): yellow-green
+    0x7FE0 (32736): cyan
+    0xFFFF (65535): white
+    """
+
+    min = -1
+    max = 0xFFFF
+    valid_keys = frozenset(GLOW_OPTIONS)
+    default = {
+        GLOW_OPTIONS[0]: 0x7FE0,
+        GLOW_OPTIONS[1]: 0x001F,
+        GLOW_OPTIONS[2]: 0x03F0,
+        GLOW_OPTIONS[3]: 0x03F0,
+        GLOW_OPTIONS[4]: 0x7FE0,
+        GLOW_OPTIONS[5]: 0x7FE0,
+        GLOW_OPTIONS[6]: 0x7FE0,
+    }
+
+
 class OptionalPatches(OptionSet):
     """
     This option allows removing roadblocks in the game
@@ -682,61 +770,6 @@ class OptionalPatches(OptionSet):
     ]
 
 
-AUTO_TEXT_OPTIONS = ["auto_advance", "auto_close"]
-
-
-class AutoTextPatch(OptionCounter):
-    """
-    A patch that automatically advances textboxes and closes them
-    even without any input. Still allows manually advancing for faster.
-    Leave both at -1 to not use this patch.
-    0 is the minimal value, instantly advancing and closing text,
-    255 is the maximum allowed, and the slowest
-
-    a value of 160 is around ~5 seconds (rough estimate at normal speed)
-    If one of the two is -1 it will be set to the max instead.
-    A custom command exists that allows adjusting the values
-    in session if it is turned on.
-    """
-
-    min = -1
-    max = 0xFF
-    valid_keys = frozenset(AUTO_TEXT_OPTIONS)
-    default = {op: -1 for op in AUTO_TEXT_OPTIONS}
-
-
-GLOW_OPTIONS = ("player", "wild", "npc", "partner", "target", "unk5", "unk6")
-
-
-class GlowColour(OptionCounter):
-    """
-    A patch that allows modifying and randomizing
-    the glow colour for the different objects in the
-    game. A value of -1 will get a random value
-    Glowing happens in a gradient from white to the specified color
-
-    -1: random
-    0x0000 (0): black
-    0x001F (31): red
-    0x03F0 (1008): light_green
-    0x7FE0 (32736): blue
-    0xFFFF (65535): black
-    """
-
-    min = -1
-    max = 0xFFFF
-    valid_keys = frozenset(GLOW_OPTIONS)
-    default = {
-        GLOW_OPTIONS[0]: 0x7FE0,
-        GLOW_OPTIONS[1]: 0x001F,
-        GLOW_OPTIONS[2]: 0x03F0,
-        GLOW_OPTIONS[3]: 0x03F0,
-        GLOW_OPTIONS[4]: 0x7FE0,
-        GLOW_OPTIONS[5]: 0x7FE0,
-        GLOW_OPTIONS[6]: 0x7FE0,
-    }
-
-
 @dataclass
 class PokemonRSOAOptions(PerGameCommonOptions):
     goals: Goals
@@ -770,9 +803,11 @@ class PokemonRSOAOptions(PerGameCommonOptions):
     trap_percentage: TrapsPercentage
     trap_distribution: TrapDistribution
 
-    optional_patches: OptionalPatches
+    deferred_events: UniversalTrackerDeferredEvents
+
     auto_text_patch: AutoTextPatch
     glow_colour: GlowColour
+    optional_patches: OptionalPatches
 
     def __init__(self, **kwargs):
         for f in fields(self):
@@ -903,8 +938,12 @@ OPTION_GROUPS = [
     OptionGroup("Sanity", [PartnerSanity, CaptureCardSanity]),
     OptionGroup("Traps", [TrapsPercentage, TrapDistribution]),
     OptionGroup(
+        "Etc",
+        [UniversalTrackerDeferredEvents],
+    ),
+    OptionGroup(
         "Optional patches",
-        [OptionalPatches, AutoTextPatch, GlowColour],
+        [AutoTextPatch, GlowColour, OptionalPatches],
     ),
 ]
 

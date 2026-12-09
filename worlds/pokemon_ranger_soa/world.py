@@ -14,8 +14,17 @@ from .MonSelect import MonSelect
 from .client import (
     PokemonRangerSOA,
 )  # Unused, but required to register with BizHawkClient
-from .data import data, MapData, SpeciesData, Party, FieldMoveCategory
+from .data import (
+    data,
+    MapData,
+    SpeciesData,
+    Party,
+    FieldMoveCategory,
+    DEFERRED_MISSIONS_END,
+    DEFERRED_MISSIONS,
+)
 from .data_dir.items import ItemCategory
+from .events import get_mission_event
 from .items import PokemonRSOAItem
 from .options import (
     PokemonRSOAOptions,
@@ -24,6 +33,7 @@ from .options import (
     RandomizePartners,
     RandomizePokemonEtc,
     FieldMoveItem,
+    UniversalTrackerDeferredEvents,
 )
 from .randomize import (
     apply_randomized_pokemon,
@@ -145,7 +155,7 @@ class PokemonRSOA(World):
 
     found_entrances_datastorage_key: ClassVar[tuple[str, ...]] = (
         # "Slot:{player}:EntrancesToReconnect",  # For deferred entrances
-        "Slot:{player}:EventsToCollect",  # For deferred events
+        DEFERRED_MISSIONS
     )
 
     options_dataclass = prsoa_options.PokemonRSOAOptions
@@ -602,7 +612,8 @@ class PokemonRSOA(World):
             "randomize_partners",
             "partner_starters",
             "partners",
-            # "blacklist_random_mons",
+            "blacklist_random_mons",
+            "deferred_events",
             "optional_patches",
             "auto_text_patch",
             "glow_colour",
@@ -658,14 +669,19 @@ class PokemonRSOA(World):
         return change
 
     def reconnect_found_entrances(
-        self, storage_key: str, storage_value: list[str] | None
+        self, storage_key: str, storage_value: List[int] | List[str] | None
     ) -> None:
         if not getattr(self.multiworld, "enforce_deferred_connections", "off") != "off":
             return
 
-        if storage_key.endswith("EventsToCollect"):
-            for event_name in storage_value or []:
-                event = self.get_location(event_name)
+        if storage_key.endswith(DEFERRED_MISSIONS_END):
+            if (
+                self.options.deferred_events
+                == UniversalTrackerDeferredEvents.option_off
+            ):
+                return
+            for i in storage_value or []:
+                event = self.get_location(get_mission_event(i))
                 event.access_rule = (
                     lambda _: True
                 )  # Mark the event as collected by changing its access rule

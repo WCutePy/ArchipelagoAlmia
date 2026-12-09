@@ -2,7 +2,7 @@ from collections import Counter
 from typing import TYPE_CHECKING, Optional, Dict, Set, Tuple, List, Any
 import traceback
 
-import Utils
+from Utils import async_start
 import worlds._bizhawk as bizhawk
 from MultiServer import mark_raw
 from NetUtils import ClientStatus
@@ -18,6 +18,7 @@ from .data import (
     get_party_type,
     Party,
     ItemBase,
+    DEFERRED_MISSIONS,
 )
 from .data_dir.items import ItemCategory
 from .options import (
@@ -37,7 +38,6 @@ if TYPE_CHECKING:
 
 RECEIVED_ITEM_ADDRESS = data.ram_addresses["RECEIVED_ITEM_ADDRESS"]
 NOP_INSTRUCTION_BYTES = bytes.fromhex("0000A0E3")
-
 
 """
 EMPTY SAVE LOCATIONS I USE
@@ -74,10 +74,16 @@ def _cmd_deathlink(self: "BizHawkClientCommandProcessor", percentage: int = "") 
     """Toggles deathlink for the current game.
     Can be given a percentage to set death_link_damage
     """
+    if self.ctx.game != "Pokemon Ranger Shadows of Almia":
+        self.output(
+            f"Somehow running a Pokemon Ranger Shadows of Almia command handler "
+            f"while playing a different game: {self.ctx.game}"
+        )
+        return
     handler: PokemonRangerSOA = self.ctx.client_handler
     assert isinstance(handler, PokemonRangerSOA)
     new_value = not ("DeathLink" in self.ctx.tags)
-    Utils.async_start(self.ctx.update_death_link(new_value))
+    async_start(self.ctx.update_death_link(new_value))
     if percentage == "":
         return
     percentage = int(percentage)
@@ -95,6 +101,12 @@ def _cmd_set_auto_speed(
     Values reset to YAML on ROM reload.
     Values between 0 and 255
     """
+    if self.ctx.game != "Pokemon Ranger Shadows of Almia":
+        self.output(
+            f"Somehow running a Pokemon Ranger Shadows of Almia command handler "
+            f"while playing a different game: {self.ctx.game}"
+        )
+        return
     handler: PokemonRangerSOA = self.ctx.client_handler
     assert isinstance(handler, PokemonRangerSOA)
 
@@ -109,7 +121,7 @@ def _cmd_set_auto_speed(
     if not 0 <= close <= 255:
         self.output(f"close needs to be an integer between 0 and 255")
 
-    Utils.async_start(
+    async_start(
         bizhawk.write(
             self.ctx.bizhawk_ctx,
             [(0x0202C9AC, [scroll], handler.ram), (0x0202C9B4, [close], handler.ram)],
@@ -127,6 +139,8 @@ class PokemonRangerSOA(BizHawkClient):
     ram = "ARM9 System Bus"
 
     local_checked_locations: Set[int]
+    formatted_key_cache: dict[str, str] = {}
+    completed_events: set
 
     death_link_damage: int
     death_counter: Optional[int]
@@ -146,6 +160,8 @@ class PokemonRangerSOA(BizHawkClient):
     buffered_traps: List[Tuple[int, int]]
 
     def initialize_client(self):
+        self.formatted_key_cache[DEFERRED_MISSIONS] = ""
+        self.completed_events = set()
         self.local_checked_locations = set()
         self.death_link_damage = 0
         self.death_counter = None
@@ -250,73 +266,15 @@ class PokemonRangerSOA(BizHawkClient):
 
             local_checked_locations: Set[int] = set()
 
-            local_captures: Set[int] = set()
-            for browser_number, species in data.species.items():
-                offset = species.browser_offset
-
-                if not (0 <= offset < len(browser_captures_bytes)):
-                    continue
-
-                byte_value = browser_captures_bytes[offset]
-                if ((byte_value >> species.browser_flag) & 1) != 0:
-                    location_id = location_category_to_id(
-                        species.browser_id, LocationCategory.BROWSER
-                    )
-
-                    # if species.browser_id in ctx.slot_data["blacklisted_captures"]:
-                    #     continue  # TODO figure out if this should be done at all
-                    #  blacklisting should be respected during gen, so if you can catch
-                    #  it it's fair game to send to the server
-                    local_captures.add(location_id)
-
+            local_captures: Set[int] = self.check_browser(browser_captures_bytes)
             local_checked_locations |= local_captures
             capture_count = len(local_captures)
             del local_captures
 
-            mission_checked: Set[int] = set()
-            last_mission = 0
-            if last_mission_id == 33:
-                mission_checked.add(
-                    location_category_to_id(0, LocationCategory.MISSION)
-                )
-            elif last_mission_id:
-                for i in range(min(last_mission_id + 1, 17)):
-                    last_mission = i
-                    mission_checked.add(
-                        location_category_to_id(i, LocationCategory.MISSION)
-                    )
-            if last_mission >= 12:
-                value = location_category_to_id(1, LocationCategory.EXTRA)
-                mission_checked.add(value)
+            mission_checked: Set[int] = self.check_missions(ctx, last_mission_id)
             local_checked_locations |= mission_checked
 
-            quests_checked: Set[int] = set()
-            alternate_quests: Set[int] = set()
-            for i, byte in enumerate(quest_bytes, start=1):
-                if not (0 < i < 61):
-                    continue
-
-                if not (byte & 0b00000010):
-                    continue
-
-                if 41 <= i <= 43:
-                    alternate_quests.add(i)
-                    continue  # TODO tesing, but makes sense!
-                elif i > 43:
-                    index = i - 1
-                else:
-                    index = i
-
-                location_id = location_category_to_id(index, LocationCategory.QUEST)
-                quests_checked.add(location_id)
-
-            alternate_to_actual = set(
-                (
-                    location_category_to_id(41, LocationCategory.QUEST),
-                    location_category_to_id(42, LocationCategory.QUEST),
-                )[: len(alternate_quests)]
-            )
-            quests_checked |= alternate_to_actual
+            quests_checked: Set[int] = self.check_quests(quest_bytes)
             local_checked_locations |= quests_checked
 
             if local_checked_locations != self.local_checked_locations:
@@ -325,35 +283,12 @@ class PokemonRangerSOA(BizHawkClient):
                 if local_checked_locations is not None:
                     await ctx.check_locations(local_checked_locations)
 
-            mission_goal_enabled = GoalKeys.mission in ctx.slot_data["goals"]
-            mission_goal_achieved = (
-                last_mission >= ctx.slot_data["mission_clear_target"]
+            self.check_goal(
+                ctx,
+                missions=mission_checked,
+                quests=quests_checked,
+                capture_count=capture_count,
             )
-            quest_goal_enabled = GoalKeys.quest in ctx.slot_data["goals"]
-            quest_goal_achieved = (
-                len(quests_checked) >= ctx.slot_data["quest_clear_target"]
-            )
-            capture_goal_enabled = GoalKeys.capture in ctx.slot_data["goals"]
-            capture_goal_achieved = (
-                capture_count >= ctx.slot_data["capture_percent_target"]
-            )
-
-            if (
-                (mission_goal_enabled or quest_goal_enabled or capture_goal_enabled)
-                and (mission_goal_achieved or not mission_goal_enabled)
-                and (quest_goal_achieved or not quest_goal_enabled)
-                and (capture_goal_achieved or not capture_goal_enabled)
-                and not ctx.finished_game
-            ):
-                ctx.finished_game = True
-                await ctx.send_msgs(
-                    [
-                        {
-                            "cmd": "StatusUpdate",
-                            "status": ClientStatus.CLIENT_GOAL,
-                        }
-                    ]
-                )
 
             if num_receieved_items < len(ctx.items_received):
                 await self.handle_received_items(ctx, guards, num_receieved_items)
@@ -365,20 +300,170 @@ class PokemonRangerSOA(BizHawkClient):
             traceback.print_exc()
             pass
 
+    def check_browser(self, browser_captures_bytes: bytes) -> Set[int]:
+        local_captures: Set[int] = set()
+        for browser_number, species in data.species.items():
+            offset = species.browser_offset
+
+            if not (0 <= offset < len(browser_captures_bytes)):
+                continue
+
+            byte_value = browser_captures_bytes[offset]
+            if ((byte_value >> species.browser_flag) & 1) != 0:
+                location_id = location_category_to_id(
+                    species.browser_id, LocationCategory.BROWSER
+                )
+
+                # if species.browser_id in ctx.slot_data["blacklisted_captures"]:
+                #     continue  # TODO figure out if this should be done at all
+                #  blacklisting should be respected during gen, so if you can catch
+                #  it it's fair game to send to the server
+                local_captures.add(location_id)
+        return local_captures
+
+    def check_missions(
+        self, ctx: "BizHawkClientContext", last_mission_id: int
+    ) -> Set[int]:
+        mission_checked: Set[int] = set()
+        last_mission = 0
+        if last_mission_id == 33:
+            mission_checked.add(location_category_to_id(0, LocationCategory.MISSION))
+        elif last_mission_id:
+            for i in range(min(last_mission_id + 1, 17)):
+                last_mission = i
+                loc_id = location_category_to_id(i, LocationCategory.MISSION)
+                mission_checked.add(loc_id)
+                if i in [1, 7]:
+                    continue
+                if i not in self.completed_events:
+                    self.completed_events.add(i)
+                    async_start(
+                        ctx.send_msgs(
+                            [
+                                {
+                                    "cmd": "Set",
+                                    "key": self.formatted_key_cache[DEFERRED_MISSIONS],
+                                    "default": 0,
+                                    "want_reply": False,
+                                    "operations": [
+                                        {
+                                            "operation": "replace",
+                                            "value": self.completed_events,
+                                        }
+                                    ],
+                                }
+                            ]
+                        ),
+                        name="send completed_events",
+                    )
+        if last_mission >= 12:
+            value = location_category_to_id(1, LocationCategory.EXTRA)
+            mission_checked.add(value)
+
+        return mission_checked
+
+    def check_quests(self, quest_bytes: bytes) -> Set[int]:
+        quests_checked: Set[int] = set()
+        alternate_quests: Set[int] = set()
+        for i, byte in enumerate(quest_bytes, start=1):
+            if not (0 < i < 61):
+                continue
+
+            if not (byte & 0b00000010):
+                continue
+
+            if 41 <= i <= 43:
+                alternate_quests.add(i)
+                continue  # TODO tesing, but makes sense!
+            elif i > 43:
+                index = i - 1
+            else:
+                index = i
+
+            location_id = location_category_to_id(index, LocationCategory.QUEST)
+            quests_checked.add(location_id)
+
+        alternate_to_actual = set(
+            (
+                location_category_to_id(41, LocationCategory.QUEST),
+                location_category_to_id(42, LocationCategory.QUEST),
+            )[: len(alternate_quests)]
+        )
+        quests_checked |= alternate_to_actual
+        return quests_checked
+
+    def check_goal(
+        self,
+        ctx: "BizHawkClientContext",
+        missions: Set[int] = set,
+        quests: Set[int] = set,
+        capture_count: int = 0,
+    ):
+        mission_goal_enabled = GoalKeys.mission in ctx.slot_data["goals"]
+        mission_goal_achieved = (
+            location_category_to_id(
+                ctx.slot_data["mission_clear_target"], LocationCategory.MISSION
+            )
+            in missions
+        )
+        quest_goal_enabled = GoalKeys.quest in ctx.slot_data["goals"]
+        quest_goal_achieved = len(quests) >= ctx.slot_data["quest_clear_target"]
+        capture_goal_enabled = GoalKeys.capture in ctx.slot_data["goals"]
+        capture_goal_achieved = capture_count >= ctx.slot_data["capture_percent_target"]
+
+        if (
+            (mission_goal_enabled or quest_goal_enabled or capture_goal_enabled)
+            and (mission_goal_achieved or not mission_goal_enabled)
+            and (quest_goal_achieved or not quest_goal_enabled)
+            and (capture_goal_achieved or not capture_goal_enabled)
+            and not ctx.finished_game
+        ):
+            ctx.finished_game = True
+            async_start(
+                ctx.send_msgs(
+                    [
+                        {
+                            "cmd": "StatusUpdate",
+                            "status": ClientStatus.CLIENT_GOAL,
+                        }
+                    ]
+                )
+            )
+
     def on_package(self, ctx: "BizHawkClientContext", cmd: str, args: dict) -> None:
         if cmd == "Connected":
             ctx.command_processor.commands["deathlink"] = _cmd_deathlink
             ctx.command_processor.commands["set_auto_speed"] = _cmd_set_auto_speed
+
+            self.formatted_key_cache[DEFERRED_MISSIONS] = DEFERRED_MISSIONS.format(
+                player=ctx.slot, team=ctx.team
+            )
+            async_start(
+                ctx.send_msgs(
+                    [
+                        {
+                            "cmd": "Get",
+                            "keys": [self.formatted_key_cache[DEFERRED_MISSIONS]],
+                        }
+                    ]
+                )
+            )
 
             """sure this works for now, but annoying with unstable connection"""
             if (
                 ctx.slot_data.get("death_link", PokemonRSOADeathLink.option_false)
                 != PokemonRSOADeathLink.option_false
             ):
-                Utils.async_start(ctx.update_death_link(True))
+                async_start(ctx.update_death_link(True))
                 self.previous_death_link = ctx.last_death_link
                 self.death_link_damage = ctx.slot_data.get("death_link_damage", 20)
                 print(f"Death link damage set to {self.death_link_damage}%")
+        elif cmd == "Retrieved":
+            if self.formatted_key_cache[DEFERRED_MISSIONS] in args["keys"]:
+                if args["keys"][self.formatted_key_cache[DEFERRED_MISSIONS]]:
+                    self.completed_events = set(
+                        args["keys"][self.formatted_key_cache[DEFERRED_MISSIONS]]
+                    )
 
     async def handle_tracker_info(
         self, ctx: "BizHawkClientContext", guards: Dict[str, Tuple[int, bytes, str]]

@@ -152,9 +152,6 @@ def patch_map(rom: Rom, map_name: str, data: Dict[int, Any]) -> None:
                     spawn_flag = int.from_bytes(
                         layer_data[offset + 8 : offset + 10], "little"
                     )
-                    print(
-                        f"spawn flag: {spawn_flag}, {offset=}, id {(offset - 8) // 10}"
-                    )
                     if spawn_flag == 102:
                         struct.pack_into("<H", layer_data, offset + 8, 0)
                     offset += 10
