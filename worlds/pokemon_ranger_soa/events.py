@@ -72,7 +72,6 @@ class InstanceEvent:
     form_id: int = None
     browser_id: int = None
     one_time: bool = True
-    randomize: bool = False
     mandatory: bool = False
     i: Optional[List[int]] = None
     m: Optional[int] = None
@@ -100,8 +99,8 @@ class PInstanceEvent(EventRegistry):
     TUT_BIDOOF = InstanceEvent(
         "m001_002", 173, i=[*range(4, 13)], m=0, mandatory=True
     )  # quite sure these count for browser
-    NIGHT_PICHU = InstanceEvent("m001_006", 0x051, m=0)
-    NIGHT_GHASTLY = InstanceEvent("m001_011", 0x02E, m=0)
+    NIGHT_PICHU = InstanceEvent("m001_006", 81, m=0)
+    NIGHT_GASTLY = InstanceEvent("m001_011", 46, m=0)
     SLAKOTH = InstanceEvent(
         "m001_001", 129, i=[4], m=0, mandatory=True
     )  # stolen stylers
@@ -110,7 +109,7 @@ class PInstanceEvent(EventRegistry):
     )  # 2 bidoof that attack Tim when leaving school, fight only 1
     #
     TANGROWTH = InstanceEvent(
-        "m001_003b", browser_id=36, mandatory=True, randomize=False
+        "m001_003b", browser_id=36, mandatory=True
     )  # m0 graduation
     CAVE_ZUBAT = InstanceEvent(
         "m006_001", 20, m=2, mandatory=True
@@ -132,7 +131,7 @@ class PInstanceEvent(EventRegistry):
     SHARPEDO = InstanceEvent("m011_005", 237, mandatory=True)
     #
     RAMPARDOS = InstanceEvent(
-        "m016_004", browser_id=2, mandatory=True
+        "m016_004", browser_id=85, mandatory=True
     )  # could be removed kinda, the capture might be early?
     #
     TURTWIG = InstanceEvent("m004_007", 161)  # after m6
@@ -166,7 +165,7 @@ class PInstanceEvent(EventRegistry):
     DRAPION = InstanceEvent("m020_008", browser_id=174, mandatory=True)  # top of ship
     #
     SHIELDON = InstanceEvent("m016_003", 183)  # q036
-    CHARMANDER = InstanceEvent("m019_002", 1)  # q013
+    CHARMANDER = InstanceEvent("m019_002", 1, i=[6], m=9)  # q013
     MURKROW_3 = InstanceEvent(
         "m022_001", 91, i=[8, 9, 10], m=9, mandatory=True
     )  # m9 enter highlands
@@ -179,7 +178,7 @@ class PInstanceEvent(EventRegistry):
     CHIMCHAR = InstanceEvent("m022_001", 164)  # q037
     BEEDRILl_2_Q = InstanceEvent("m022_001", 7, i=[5, 6], m=10)  # chimchar quest
     GOLBAT_3 = InstanceEvent("m024_004", 21, i=[1, 2, 3], m=10, mandatory=True)  # m10
-    HOUNDOOM = InstanceEvent("m026_001", 109, i=[1, 2, 3], m=10, mandatory=True)  # m10
+    HOUNDOOM = InstanceEvent("m026_001", 109, i=[9], m=10, mandatory=True)  # m10
     HOUNDOUR_4 = InstanceEvent(
         "m028_001", 108, i=[3, 4, 5, 6], m=10, mandatory=True
     )  # m10
@@ -278,11 +277,9 @@ class PInstanceEvent(EventRegistry):
     GENGAR_2 = InstanceEvent("m038_019", 48, i=[5, 6], m=16, mandatory=True)
     MAMOSWINE = InstanceEvent("m038_019", 420, i=[7], m=16, mandatory=True)
     MISMAGIUS = InstanceEvent(
-        "m038_007", 200, mandatory=True, randomize=False
+        "m038_007", 200, mandatory=True
     )  # with banette, uses npc sprite
-    BANETTE = InstanceEvent(
-        "m038_007", 148, mandatory=True, randomize=False
-    )  # with mismagius
+    BANETTE = InstanceEvent("m038_007", 148, mandatory=True)  # with mismagius
     ESPEON = InstanceEvent("m038_006", 89, i=[1], m=16, mandatory=True)  # with umbreon
     UMBREON = InstanceEvent("m038_006", 90, m=16, mandatory=True)  # with espeon
     BRONZONG = InstanceEvent(
@@ -290,11 +287,9 @@ class PInstanceEvent(EventRegistry):
     )  # with claydol
     CLAYDOL = InstanceEvent("m038_009", 146, m=16, mandatory=True)  # with bronzong
     AGGRON = InstanceEvent(
-        "m038_011", 138, mandatory=True, randomize=False
+        "m038_011", 138, mandatory=True
     )  # with tyranitar # npc sprite
-    TYRANITAR = InstanceEvent(
-        "m038_011", 116, mandatory=True, randomize=False
-    )  # with aggron
+    TYRANITAR = InstanceEvent("m038_011", 116, mandatory=True)  # with aggron
     BLAZIKEN_2 = InstanceEvent("m038_003", 118, i=[6], m=16, mandatory=True)
     SPINARAK_5 = InstanceEvent("m038_012", 76, i=[8, 9, 10], m=16, mandatory=True)
     ALAKAZAM = InstanceEvent(
@@ -330,13 +325,13 @@ class PInstanceEvent(EventRegistry):
     MAGMORTAR = InstanceEvent("m039_006a", browser_id=75, mandatory=True)  # boss
     GALLADE = InstanceEvent("m039_008a", browser_id=160, mandatory=True)  # boss
     RHYPERIOR_AGAIN = InstanceEvent(
-        "m039_008a", 415, mandatory=True, randomize=False
+        "m039_008a", 415, mandatory=True
     )  # with magmortar and gallade
     MAGMORTAR_AGAIN = InstanceEvent(
-        "m039_008a", 417, mandatory=True, randomize=False
+        "m039_008a", 417, mandatory=True
     )  # with rhyperior and gallade
     GALLADE_AGAIN = InstanceEvent(
-        "m039_008a", 438, mandatory=True, randomize=False
+        "m039_008a", 438, mandatory=True
     )  # with rhyperior and magmortar
     BIDOOF_TOWER = InstanceEvent("m039_010a", 173, i=[0], m=16, mandatory=True)
     DUSKNOIR = InstanceEvent("m039_010a", browser_id=192, mandatory=True)  # boss

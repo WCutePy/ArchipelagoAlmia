@@ -110,7 +110,6 @@ def apply_place_on_random(
     map_name, index = option
     spawn = world.modified_regions[map_name].POKEMON_SPAWN[index]
     spawn.set_form(form_id)
-    spawn.randomize = False
     world.modified_regions[map_name].modified = True
     return option
 

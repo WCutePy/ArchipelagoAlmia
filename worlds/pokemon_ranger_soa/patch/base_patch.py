@@ -309,6 +309,10 @@ def scripts_random_pokemon_encounters(
             # PUSH 7		; @8616
             (8616, m.npcs[14]["id"] << 16 | 0x10),
         ]
+        mods.QUEST_PATCHES["q013"] += [
+            # PUSH 1		; @371
+            (371, m.npcs[6]["id"] << 16 | 0x10),
+        ]
     m = CompactMapData.from_map_name(prsoa_patch_instance, "m020_001")
     if m:
         mods.CHAPTER_PATCHES["c039"] += [
@@ -1344,9 +1348,9 @@ def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instan
             (28, 0x00_0E_00_16),
         ]
         mods.CHAPTER_PATCHES["c039"] += [
-            # PUSH 1		; @16753 -> NOP
             (16753, 0x0),
             (16754, 0x0),
+            (16755, 0x0),
         ]
 
         file_name = "/data/Script/field/eventrect/er019/EventRect019011.fsb"

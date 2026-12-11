@@ -2,7 +2,7 @@ import logging
 import struct
 import zipfile
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, Any, List, Optional
 
 from orjson import orjson
@@ -18,6 +18,55 @@ if TYPE_CHECKING:
     from ..rom import PokemonRSOAPatch
 
 
+@dataclass
+class CompactMapData:
+    objects: List[int] = field(default_factory=list)
+    npcs: Dict[int, Dict[str, Any]] = field(default_factory=dict)
+    pokemon: List[int] = field(default_factory=list)
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> Optional["CompactMapData"]:
+        (
+            num_objects,
+            num_npc,
+            num_pokemon,
+        ) = struct.unpack_from("<III", data, 0)
+        if num_objects + num_npc + num_pokemon == 0:
+            return None
+        offset = 12
+        objects = list(struct.unpack_from(f"<{num_objects}H", data, offset))
+        offset += num_objects * 2
+
+        npcs = list(struct.unpack_from(f"<{num_npc}H", data, offset))
+        npcs = {i: {"id": npc} for i, npc in enumerate(npcs)}
+        offset += num_npc * 2
+
+        pokemon = list(struct.unpack_from(f"<{num_pokemon}H", data, offset))
+
+        return CompactMapData(objects, npcs, pokemon)
+
+    def to_bytes(self) -> bytes:
+        npcs = [val["id"] for val in self.npcs.values()]
+        data = (
+            struct.pack("<III", len(self.objects), len(self.npcs), len(self.pokemon))
+            + struct.pack(f"<{len(self.objects)}H", *self.objects)
+            + struct.pack(f"<{len(self.npcs)}H", *npcs)
+            + struct.pack(f"<{len(self.pokemon)}H", *self.pokemon)
+        )
+        return data
+
+    @classmethod
+    def from_map_name(
+        cls, prsoa_patch_instance: "PokemonRSOAPatch", map_name: str
+    ) -> Optional["CompactMapData"]:
+        try:
+            file_name = f"map/{map_name}.bin"
+            patch_file = prsoa_patch_instance.get_file(file_name)
+            return cls.from_bytes(patch_file)
+        except KeyError:
+            return None
+
+
 def write_patch(
     prsoa_patch_instance: "PokemonRSOAPatch", opened_zipfile: zipfile.ZipFile
 ) -> None:
@@ -30,26 +79,17 @@ def write_patch(
     for map_name, map_data in prsoa_patch_instance.world.modified_regions.items():
         if not map_data.modified:
             continue
-        objects = []
+        map_store = CompactMapData()
 
-        npc = []
-
-        pokemon = []
         for i, object_data in map_data.TARGETS.items():
-            objects.append(object_data.TARGET_ID)
+            map_store.objects.append(object_data.TARGET_ID)
 
-        for i, npc_data in map_data.NPCS.items():
-            npc.append(npc_data.unk2)
+        map_store.npcs = {i: {"id": npc.unk2} for i, npc in map_data.NPCS.items()}
 
         for i, spawn_data in map_data.POKEMON_SPAWN.items():
-            pokemon.append(spawn_data.SPECIES_ID)
+            map_store.pokemon.append(spawn_data.SPECIES_ID)
 
-        data = (
-            struct.pack("<III", len(objects), len(npc), len(pokemon))
-            + struct.pack(f"<{len(objects)}H", *objects)
-            + struct.pack(f"<{len(npc)}H", *npc)
-            + struct.pack(f"<{len(pokemon)}H", *pokemon)
-        )
+        data = map_store.to_bytes()
         opened_zipfile.writestr(f"map/{map_name}.bin", data)
 
 
@@ -191,44 +231,12 @@ def add_map_base_patches(map_name: str, data: Dict[int, Any], slot_data) -> None
         data[0x08] |= {8: {"id": 92, "x": 430, "y": 180}}
         return
 
-
-@dataclass
-class CompactMapData:
-    objects: List[int]
-    npcs: Dict[int, Dict[str, Any]]
-    pokemon: List[int]
-
-    @classmethod
-    def from_bytes(cls, data: bytes) -> Optional["CompactMapData"]:
-        (
-            num_objects,
-            num_npc,
-            num_pokemon,
-        ) = struct.unpack_from("<III", data, 0)
-        if num_objects + num_npc + num_pokemon == 0:
-            return None
-        offset = 12
-        objects = list(struct.unpack_from(f"<{num_objects}H", data, offset))
-        offset += num_objects * 2
-
-        npcs = list(struct.unpack_from(f"<{num_npc}H", data, offset))
-        npcs = {i: {"id": npc} for i, npc in enumerate(npcs)}
-        offset += num_npc * 2
-
-        pokemon = list(struct.unpack_from(f"<{num_pokemon}H", data, offset))
-
-        return CompactMapData(objects, npcs, pokemon)
-
-    @classmethod
-    def from_map_name(
-        cls, prsoa_patch_instance: "PokemonRSOAPatch", map_name: str
-    ) -> Optional["CompactMapData"]:
-        try:
-            file_name = f"map/{map_name}.bin"
-            patch_file = prsoa_patch_instance.get_file(file_name)
-            return cls.from_bytes(patch_file)
-        except KeyError:
-            return None
+    """temporary patch for backward compatibility for generated games from 0.1.0 - 0.1.2"""
+    "TODO: remove at some point!!!"
+    if map_name == "m026_001":
+        data[0x08][1]["id"] = 53
+        data[0x08][2]["id"] = 102
+        data[0x08][3]["id"] = 71
 
 
 def patch(

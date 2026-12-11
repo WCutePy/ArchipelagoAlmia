@@ -129,10 +129,10 @@ def set_all_rules(world: PokemonRSOA) -> None:
                         | Has(world.glitches_item_name)
                     )
                     & (
-                        Has(pokemon.event_add_to_browser(form=form_id))
-                        | (
+                        full_map.can_destroy_target_type(target_id)
+                        & (
                             Has(pokemon.event_can_capture(form=form_id))
-                            & full_map.can_destroy_target_type(target_id)
+                            | Has(pokemon.event_add_to_browser(form=form_id))
                         )
                         | (
                             Has(

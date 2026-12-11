@@ -1343,7 +1343,7 @@ def early_place_random_event_mon(world: PokemonRSOA):
 
     for i in range(0, 4):
         apply_place_on_random(
-            world, {"m001_011": [i]}, PInstanceEvent.NIGHT_GHASTLY.form_id
+            world, {"m001_011": [i]}, PInstanceEvent.NIGHT_GASTLY.form_id
         )
 
     apply_place_on_random(world, {"m001_001": [5]}, PInstanceEvent.SLAKOTH.form_id)
@@ -1724,7 +1724,6 @@ def apply_randomize_npc_pokemon(world: PokemonRSOA) -> None:
             [("m020_014", 1)],  # m8 kidnapped magmar
             [("m020_014", 2), ("m020_009", 2), ("m001_014", 6)],  # m8 kidnapped pikachu
             [
-                ("m019_002", 6),
                 ("m019_002", 7),
                 ("m019_002", 8),
                 ("m020_014", 3),

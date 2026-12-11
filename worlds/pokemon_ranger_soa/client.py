@@ -131,6 +131,53 @@ def _cmd_set_auto_speed(
     self.output(f"Scroll set to {scroll}, Close set to {close}")
 
 
+def _cmd_field_moves(
+    self: "BizHawkClientCommandProcessor", percentage: int = ""
+) -> None:
+    """Shows what field moves items are currently available"""
+    if self.ctx.game != "Pokemon Ranger Shadows of Almia":
+        self.output(
+            f"Somehow running a Pokemon Ranger Shadows of Almia command handler "
+            f"while playing a different game: {self.ctx.game}"
+        )
+        return
+    handler: PokemonRangerSOA = self.ctx.client_handler
+    assert isinstance(handler, PokemonRangerSOA)
+    field_moves = self.ctx.slot_data["field_move_item"]
+    if not field_moves:
+        self.output(f"Field move items are turned off.")
+        return
+    field_moves = {}
+    for i in range(0, len(self.ctx.items_received)):
+        next_item = self.ctx.items_received[i]
+        item = data.items[next_item.item]
+        if ItemCategory.FIELD_MOVE in item.item_categories:
+            field_id = field_moves.get(item.item_id, 0) + 1
+            field_moves[item.item_id] = field_id
+    string = "You are in possession of the following field moves:\n"
+    stages = self.ctx.slot_data["field_move_stages"]
+    for i in range(1, 24):
+        if i == 20:
+            continue  # aura blast
+        count = field_moves.get(i + ItemBase.FIELD_MOVE, 0)
+        name = (
+            data.items[i + ItemBase.FIELD_MOVE]
+            .label.replace(" Unlock", "")
+            .replace("Progressive ", "")
+        )
+        if str(i) not in stages or len(stages[str(i)]) < count:
+            string += f"{name}: all"
+        elif count == 0:
+            string += f"{name}: none"
+        else:
+            string += f"{name}: {stages[str(i)][count - 1]}"
+        if i % 5 == 0:
+            string += "\n"
+        else:
+            string += ", "
+    self.output(string)
+
+
 class PokemonRangerSOA(BizHawkClient):
     game = "Pokemon Ranger Shadows of Almia"
     system = "NDS"
@@ -434,6 +481,7 @@ class PokemonRangerSOA(BizHawkClient):
         if cmd == "Connected":
             ctx.command_processor.commands["deathlink"] = _cmd_deathlink
             ctx.command_processor.commands["set_auto_speed"] = _cmd_set_auto_speed
+            ctx.command_processor.commands["field_moves"] = _cmd_field_moves
 
             self.formatted_key_cache[DEFERRED_MISSIONS] = DEFERRED_MISSIONS.format(
                 player=ctx.slot, team=ctx.team

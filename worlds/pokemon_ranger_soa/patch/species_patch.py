@@ -150,6 +150,54 @@ def clone_form_to_form_id(
     """
 
 
+def randomized_pokemon(rom, slot_data):
+    if not slot_data.get("randomize_pokemon"):
+        return
+
+    field_data = bytearray(rom.files["/data/field/fielddata.bin"])
+
+    #  patches regigigas to walk at you
+    field_data[get_fielddata_pok(425)] = 0x00
+    #  patches celebi to be scared normally, rather than dash all the way away
+    field_data[get_fielddata_pok(405)] = 0x01
+
+    rom.files["/data/field/fielddata.bin"] = bytes(field_data)
+
+
+def patch_field_move_item(rom, slot_data, form_file):
+    field_move_item = slot_data.get("field_move_item", None)
+    if not field_move_item:
+        return
+    """zeros all field moves in game!"""
+    field_moves = slot_data.get("field_move_stages", None)
+    field_moves = {int(k): v for k, v in field_moves.items()}
+    for form in range(443):  # could probably skip some forms but eeeeh
+        poke_id = get_pokeid(form)
+        from_data = form_file[poke_id + 5 : poke_id + 7]
+        if from_data[0] not in field_moves:
+            continue
+        from_data[0] = 0
+        # from_data[1] = 0
+        struct.pack_into(f"<{len(from_data)}B", form_file, poke_id + 5, *from_data)
+    clone_form_to_form_id(rom, form_file, 173, 328)
+    clone_form_to_form_id(rom, form_file, 14, 329)
+
+
+def patch_random_partners(rom, form_file, prsoa_patch_instance):
+    partners = prsoa_patch_instance.files.get("partners.txt")
+    if not partners:
+        return
+    partners = orjson.loads(partners)
+    for i in range(0, len(partners)):
+        from_form_id = partners[i]
+        clone_form_to_form_id(rom, form_file, from_form_id, 311 + i)
+
+    starly, pach, munchlax, *_ = partners
+    pokemon_to_npc_sprite(rom, data.form_id_to_species[starly].national_id, 111)
+    # pokemon_to_npc_sprite(rom, data.form_id_to_species[pach].national_id, 112)
+    pokemon_to_npc_sprite(rom, data.form_id_to_species[munchlax].national_id, 113)
+
+
 def patch(
     rom: Rom,
     world_package: str,
@@ -158,49 +206,17 @@ def patch(
 ) -> None:
     slot_data = orjson.loads(prsoa_patch_instance.get_file("slot_data.json"))
 
-    # species_file = prsoa_patch_instance.files["species.json"]
-    # data = orjson.loads(species_file)
-    #
-    # patches: dict[int, FormPatch] = {
-    #     int(form_id): FormPatch.from_dict(patch_data)
-    #     for form_id, patch_data in data.items()
-    # }
-
     form_file_name = f"/data/param/PokeID.bin"
     form_file = bytearray(rom.files[form_file_name])
+
+    randomized_pokemon(rom, slot_data)
+    patch_field_move_item(rom, slot_data, form_file)
+    patch_random_partners(rom, form_file, prsoa_patch_instance)
 
     # for i, form_patch in patches.items():
     #     base_a = 0x28 + form_patch.form_id * 0x1C
     #
     #     struct.pack_into("<H", form_file, base_a, form_patch.national_id)
-
-    field_move_item = slot_data.get("field_move_item", None)
-    if field_move_item and field_move_item != FieldMoveItem.option_vanilla:
-        """zeros all field moves in game!"""
-        field_moves = slot_data.get("field_move_stages", None)
-        field_moves = {int(k): v for k, v in field_moves.items()}
-        for form in range(443):  #  could probably skip some forms but eeeeh
-            poke_id = get_pokeid(form)
-            from_data = form_file[poke_id + 5 : poke_id + 7]
-            if from_data[0] not in field_moves:
-                continue
-            from_data[0] = 0
-            # from_data[1] = 0
-            struct.pack_into(f"<{len(from_data)}B", form_file, poke_id + 5, *from_data)
-        clone_form_to_form_id(rom, form_file, 173, 328)
-        clone_form_to_form_id(rom, form_file, 14, 329)
-
-    partners = prsoa_patch_instance.files.get("partners.txt")
-    if partners:
-        partners = orjson.loads(partners)
-        for i in range(0, len(partners)):
-            from_form_id = partners[i]
-            clone_form_to_form_id(rom, form_file, from_form_id, 311 + i)
-
-        starly, pach, munchlax, *_ = partners
-        pokemon_to_npc_sprite(rom, data.form_id_to_species[starly].national_id, 111)
-        # pokemon_to_npc_sprite(rom, data.form_id_to_species[pach].national_id, 112)
-        pokemon_to_npc_sprite(rom, data.form_id_to_species[munchlax].national_id, 113)
 
     npc_mon_to = prsoa_patch_instance.files.get("npc_mon_to.txt")
     if npc_mon_to:

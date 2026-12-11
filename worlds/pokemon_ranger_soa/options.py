@@ -684,8 +684,11 @@ class GlowColour(OptionCounter):
     """
     A patch that allows modifying and randomizing
     the glow colour for the different objects in the
-    game. A value of -1 will get a random value
+    game. A value of -1 will get a random value. max 65535
     Glowing happens in a gradient from white to the specified color in (likely) RGB555
+    Player cyan by default
+    Wild Pokémon red by default
+    NPCs and Targets yellow-green
 
     -1: random
     0x0000 (0): black

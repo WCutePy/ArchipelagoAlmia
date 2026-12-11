@@ -322,6 +322,7 @@ class PokemonSpawnEntry:
     def set_form(self, form_id: int):
         self.SPECIES_ID = form_id
         species = data.form_id_to_species.get(form_id, None)
+        self.randomize = False
         if species is None:
             return
         self.SPECIES_NAME = data.form_id_to_species[form_id].name
@@ -493,6 +494,13 @@ def _init():
     #  unrandomized
     #  most of these are untested by me probably :)
     blacklisted_forms = [
+        #  riolu - fetch
+        240,
+        299,
+        #  drifblim - the just mean to have different forms
+        267,
+        #  eevee - it's just mean for the quest
+        281,
         #  bidoof - test if both are issue, one had its reaction alignment set wrong (easy fix)
         301,
         310,

@@ -424,6 +424,13 @@ BASE_ITEMS = [
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
         bit_offset=None,
     ),
+    # ItemData(
+    #     label="Aura Blast Unlock",
+    #     item_id=10020,
+    #     classification=ItemClassification.progression,
+    #     item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
+    #     bit_offset=None,
+    # ),
     ItemData(
         label="Progressive River Flow Unlock",
         item_id=10021,

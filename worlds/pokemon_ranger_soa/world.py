@@ -361,6 +361,9 @@ class PokemonRSOA(World):
             for m_placer in mon_placers:
                 del m_placer
 
+        self.modified_regions["m003_001"].POKEMON_SPAWN[1].set_form(227)
+        self.modified_regions["m003_001"].POKEMON_SPAWN[2].set_form(184)
+
         """field move item stages"""
         if self.options.field_move_item != FieldMoveItem.option_vanilla:
             if rule_num >= 0:
