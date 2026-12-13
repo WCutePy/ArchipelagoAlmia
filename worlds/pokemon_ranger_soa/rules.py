@@ -221,10 +221,6 @@ def set_all_rules(world: PokemonRSOA) -> None:
     for field_move, pokemon_rules in field_move_rules.items():
         for i, party in enumerate([Party.DEFAULT, Party.OCEAN]):
             field_move_rule = pokemon_rules[i]
-            # if field_move == FieldMove(FieldMoveCategory.CRUSH, 4):
-            #     print(field_move, field_move_rule)
-            if field_move.category == FieldMoveCategory.TELEPORT:
-                print(field_move, pokemon_rules)
             try:
                 field_move_location = get_location(
                     world, field_move.event_can_use_field_move_party(party)

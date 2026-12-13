@@ -68,7 +68,6 @@ def has_field_move_item(world: PokemonRSOA, field_move: FieldMove) -> Rule:
     if sections is None:
         return True_()
     amount = sum(1 for i in sections if i < field_move.level) + 1
-    print(field_move, amount, [field_move.category.item_name])
     return Has(
         field_move.category.item_name,
         amount,
