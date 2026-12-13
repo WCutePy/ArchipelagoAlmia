@@ -1085,6 +1085,15 @@ def scripts_capture_card_sanity(mods: ScriptMods, slot_data):
         (1530, 0x00_01_01_06),
     ]
 
+    """after partsget another quest script ends the quest, call that directly instead"""
+    mods.QUEST_PATCHES["q023"] += [
+        #
+        (462, 0x0),
+        (463, 0x0),
+        #  PUSHSTRING 48		; @466 -> 37
+        (466, 0x00_00_25_13),
+    ]
+
 
 def scripts_skip_school(rom, mods: ScriptMods, slot_data, prsoa_patch_instance):
     """Skip school"""
@@ -1362,7 +1371,7 @@ def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instan
         mods.EDITED_MES["chapter"]["chapter038_mes_us"] = mes
 
         mes[6] = (
-            "[W:01][C:4]Archipelago[C:2][W:00]:[E]You can't continue yet![R]"
+            "[W:01][C:4]Grunt[C:2][W:00]:[E]You can't come in yet![R]"
             "You need unlocks for the[E]following field moves:[R]"
             "Tackle 2, Cut 2, Flash,[E]Electrify 2 and Crush 2"
         )
@@ -1396,6 +1405,29 @@ def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instan
     # ]
 
     """mission 9"""
+    if random_pokemon:
+        """changes the fog to use a different event variable from vanilla
+        prevents it that when the fog is cleared before fighting all the grunts,
+        you won't be able to fight the grunt again or skip any of the behaviour
+        """
+        mods.CHAPTER_PATCHES["c043"] += [
+            #  PUSH 3		; @6911
+            (6911, 1 << 16 | 0x10),
+            #  PUSH 0		; @6912
+            (6912, 8 << 16 | 0x10),
+            #
+            (6908, 0x0),
+            (6909, 0x0),
+            (6910, 0x0),
+        ]
+        #  6746
+        mods.FIELD_MAP_PATCHES["m022_001"] += [
+            # PUSH 0		; @52
+            (52, 8 << 16 | 0x10),
+            # PUSH 3		; @55
+            (55, 1 << 16 | 0x10),
+        ]
+
     if field_move_item:
         """
         This will have the player be blocked from jumping down the first hole in the Chroma Ruins
@@ -1483,6 +1515,13 @@ def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instan
     mods.EVENTRECT_PATCHES["EventRect030004"] += [
         # 	PUSHRESULT 		; @22
         (22, 0x00_00_00_10)
+    ]
+
+    """Mission 14"""
+    """Prevents getting softlocked in the jumpy vine room"""
+    mods.AREA_PATCHES[36] += [
+        # PUSH 272		; @949  -> PUSH  417
+        (949, 417 << 16 | 0x10),
     ]
 
     """Mission 15"""

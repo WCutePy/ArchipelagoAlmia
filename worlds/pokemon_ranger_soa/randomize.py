@@ -921,6 +921,9 @@ def early_place_random_restricted(world: PokemonRSOA) -> Tuple[MonPlacer, ...]:
         "m019_005": [6],
     }
     maps.place_random(FieldMove(FieldMoveCategory.MAGMA_FLOW, 1), max_health)
+    maps.place_random(
+        FieldMove(FieldMoveCategory.ELEVATE, 1), max_health
+    )  # I'm nice okay
 
     to_add = {
         "m019_005": [1, 2, 3, 4, 5, 7],
@@ -1642,6 +1645,9 @@ def apply_manually_fixed_pokemon(world: PokemonRSOA) -> None:
     copy_over_map_pokemon(world, "m039_003a", "m039_003b")
     copy_over_map_pokemon(world, "m039_005a", "m039_005b")
     copy_over_map_pokemon(world, "m039_007a", "m039_007b")
+
+    copy_over_spawn_to_npc(world, "m038_015", 0, "m038_015", 0)
+    copy_over_spawn_to_npc(world, "m038_005", 0, "m038_005", 0)
 
     """from here are purely cosmetic changes, which have npc mons matched to wild mons"""
 

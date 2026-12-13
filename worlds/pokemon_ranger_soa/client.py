@@ -258,7 +258,7 @@ class PokemonRangerSOA(BizHawkClient):
                     (data.ram_addresses["GAME_STATE"].first, 1, self.ram),
                     (
                         data.ram_addresses["BROWSER_TABLE_ADDRESS"].first,
-                        0x7A,
+                        0x7B,
                         self.ram,
                     ),
                     (RECEIVED_ITEM_ADDRESS.first, 3, self.ram),
@@ -350,7 +350,7 @@ class PokemonRangerSOA(BizHawkClient):
     def check_browser(self, browser_captures_bytes: bytes) -> Set[int]:
         local_captures: Set[int] = set()
         for browser_number, species in data.species.items():
-            offset = species.browser_offset
+            offset = (species.national_id // 4) - 1
 
             if not (0 <= offset < len(browser_captures_bytes)):
                 continue
@@ -827,11 +827,11 @@ class PokemonRangerSOA(BizHawkClient):
                 item.label == "Progressive Rank"
                 and ctx.slot_data["rank_up_item"] != RankUpItem.option_vanilla
             ):
-                if ctx.slot_data["rank_up_item"] == RankUpItem.option_item:
-                    ranks = {1: 4, 2: 6, 3: 8, 4: 10}
-                    rank = ranks.get(count, 10)
-                else:
-                    rank = min(count, 10)
+                # if ctx.slot_data["rank_up_item"] == RankUpItem.option_item:
+                ranks = {1: 4, 2: 6, 3: 8, 4: 10}
+                rank = ranks.get(count, 10)
+                # else:
+                #     rank = min(count, 10)
                 new_value = (styler_and_rank & 0xF0) | (rank & 0x0F)
 
             elif (
@@ -890,7 +890,7 @@ class PokemonRangerSOA(BizHawkClient):
             if count == 1:
                 prev_level = 1
             else:
-                prev_level = min(1 + int(increment * (count - 1)), 99)
+                prev_level = min(1 + int(increment * (count - 1)), 98)
 
             current_hp = read_result[0][0]
             max_hp = read_result[0][1]

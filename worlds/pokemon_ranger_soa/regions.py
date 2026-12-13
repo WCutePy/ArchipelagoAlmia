@@ -158,6 +158,14 @@ def create_and_connect_regions(world: PokemonRSOA) -> Dict[str, Region]:
             region_exit = exit_name.split("-> ")[1].split(".")[0]
             connections.append((exit_name, region_name, region_exit))
 
+        # loc = create_event_location(
+        #     world,
+        #     region_name,
+        #     new_region,
+        #     event_item_name=region_name,
+        #     place_locked=True,
+        # )
+
         if not full_map.region_included(region_name, region_data):
             continue
 

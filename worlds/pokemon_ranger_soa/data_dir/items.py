@@ -117,7 +117,7 @@ BASE_ITEMS = [
         item_id=10,
         classification=ItemClassification.useful | ItemClassification.skip_balancing,
         item_categories=(ItemCategory.STYLER_UPGRADE, ItemCategory.PROGRESSIVE),
-        bit_offset=18,
+        bit_offset=20,
         copies=2,
     ),
     ItemData(
@@ -125,7 +125,7 @@ BASE_ITEMS = [
         item_id=11,
         classification=ItemClassification.useful | ItemClassification.skip_balancing,
         item_categories=(ItemCategory.STYLER_UPGRADE, ItemCategory.PROGRESSIVE),
-        bit_offset=20,
+        bit_offset=22,
         copies=2,
     ),
     ItemData(
@@ -371,7 +371,7 @@ BASE_ITEMS = [
     ItemData(
         label="Teleport Unlock",
         item_id=10012,
-        classification=ItemClassification.progression,
+        classification=ItemClassification.useful,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
         bit_offset=None,
     ),
@@ -455,7 +455,7 @@ BASE_ITEMS = [
     ItemData(
         label="Dark Power Unlock",
         item_id=10024,
-        classification=ItemClassification.progression,
+        classification=ItemClassification.useful,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
         bit_offset=None,
     ),

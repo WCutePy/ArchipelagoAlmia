@@ -141,7 +141,7 @@ def create_all_locations(
             create_event_location(world, f"COMPLETE_{name}", region, show_spoiler=True)
 
     if (
-        world.options.field_move_item != world.options.field_move_item.option_vanilla
+        world.options.field_move_item == world.options.field_move_item.option_item
         and world.get_rule_num() >= 13
     ):
         region = regions.get("m030_001")

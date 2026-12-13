@@ -749,7 +749,7 @@ class OptionalPatches(OptionSet):
     - Early Staraptor
         Staraptor becomes available from the start of the game
     - National Dex order
-        Sorts the browser in National Dex order
+        Sorts the browser in National Dex order. Is broken with sorting by name.
     """
 
     display_name = "Optional Patches"
@@ -769,7 +769,7 @@ class OptionalPatches(OptionSet):
         "Skip School",
         "Early Staraptor",
         "Protect the Ranger Union HQ!",
-        "National Dex order",
+        # "National Dex order",
     ]
 
 

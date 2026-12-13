@@ -1081,6 +1081,7 @@ class MonSelect:
             PInstanceEvent.GALLADE_AGAIN,
             PInstanceEvent.BIDOOF_TOWER,
             PInstanceEvent.DUSKNOIR,
+            PInstanceEvent.DARKRAI,
         ]
 
         return base

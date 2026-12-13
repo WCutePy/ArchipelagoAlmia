@@ -224,7 +224,6 @@ class SpeciesData:
     field_move: FieldMove
     poke_assist: PokeAssistCategory
 
-    browser_offset: int
     browser_flag: int
 
     browser_rank_offset: Optional[int] = None
