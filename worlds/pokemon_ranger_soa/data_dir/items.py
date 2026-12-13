@@ -371,7 +371,7 @@ BASE_ITEMS = [
     ItemData(
         label="Teleport Unlock",
         item_id=10012,
-        classification=ItemClassification.useful,
+        classification=ItemClassification.progression,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
         bit_offset=None,
     ),
@@ -455,7 +455,7 @@ BASE_ITEMS = [
     ItemData(
         label="Dark Power Unlock",
         item_id=10024,
-        classification=ItemClassification.useful,
+        classification=ItemClassification.progression,
         item_categories=(ItemCategory.PROGRESSIVE, ItemCategory.FIELD_MOVE),
         bit_offset=None,
     ),
