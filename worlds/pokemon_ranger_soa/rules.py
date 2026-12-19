@@ -276,13 +276,6 @@ def set_tutorial_rules(world: PokemonRSOA) -> None:
         full_map.can_destroy_target("m001_002", 3),
     )
 
-    for i in [6, 12]:
-        try:
-            world.set_rule(
-                get_pokemon_instance(world, "m001_002", i), Has(get_mission_event(8))
-            )
-        except KeyError:
-            ...
     world.set_rule(get_connection(world, "m001_002", "m001_014"), False_())
 
     """School first night"""
@@ -317,10 +310,6 @@ def set_tutorial_rules(world: PokemonRSOA) -> None:
     #         get_pokemon_instance(world, "m001_011", i),
     #         Has(PREvent.SCHOOL_COMPLETE_NIGHT.event_name),
     #     )
-
-    # world.set_rule(
-    #     get_pokemon_instance(world, "m001_011", 5), False_()
-    # )  # TODO figure out when separate ghastly spawns
 
     """School day 3"""
 
@@ -410,9 +399,19 @@ def set_tutorial_rules(world: PokemonRSOA) -> None:
             Has(get_mission_event(0)),
         )
 
-    # world.set_rule(
-    #     get_connection(world, "m001")
-    # )
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = True_() if random else Has(get_mission_event(8))
+    for i in [6, 12]:
+        try:
+            world.set_rule(get_pokemon_instance(world, "m001_002", i), rule)
+        except KeyError:
+            ...
+    rule = True_() if random else Has(get_mission_event(6))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m001_011", 5), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_1_and_2_rules(world: PokemonRSOA):
@@ -621,6 +620,19 @@ def set_mission_3_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(3)),
         get_deferred_event(world, complete_rule),
     )
+
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = True_() if random else Has(get_mission_event(6))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m009_009", 2), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(9))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m009_009", 3), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_4_rules(world: PokemonRSOA):
@@ -897,6 +909,25 @@ def set_mission_4_rules(world: PokemonRSOA):
         get_deferred_event(world, can_complete),
     )
 
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = can_reach_east if random else Has(get_mission_event(9))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m010_002", 3), rule)
+    except KeyError:
+        ...
+    rule = can_reach_west if random else Has(get_mission_event(9))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m010_022", 6), rule)
+    except KeyError:
+        ...
+    gigaremo_showcase = all_maps.can_destroy_target("m017_004", 0)
+    rule = can_complete if random else gigaremo_showcase
+    try:
+        world.set_rule(get_pokemon_instance(world, "m010_003", 11), rule)
+    except KeyError:
+        ...
+
 
 def set_mission_5_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
@@ -1137,7 +1168,6 @@ def set_mission_6_rules(world: PokemonRSOA):
                 gigaremo_showcase,
             )
 
-    world.set_rule(get_pokemon_instance(world, "m010_003", 11), gigaremo_showcase)
     if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_08"].label, get_quest_event(8)]:
             world.set_rule(
@@ -1149,9 +1179,7 @@ def set_mission_6_rules(world: PokemonRSOA):
                 )
                 & CanReachLocation(data.species[97].location_capture_name),
             )
-    #  TODO fix that it can take either eevee, currently a 69 eevee is forced in specifically.
 
-    world.set_rule(get_pokemon_instance(world, "m011_005", 2), gigaremo_showcase)
     if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_05"].label, get_quest_event(5)]:
             world.set_rule(
@@ -1227,6 +1255,29 @@ def set_mission_6_rules(world: PokemonRSOA):
         #  technically some / multiple can be gotten earlier but idc atm
         #  stil accessible before the *actual* mission complete so included
 
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = Has(get_mission_event(5)) if random else gigaremo_showcase
+    try:
+        world.set_rule(get_pokemon_instance(world, "m011_005", 2), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(9))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m015_004", 7), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m016_003", 0), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m016_004", 2), rule)
+    except KeyError:
+        ...
+
 
 def set_mission_7_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
@@ -1258,7 +1309,6 @@ def set_mission_7_rules(world: PokemonRSOA):
                 & CanReachLocation(data.species[44].location_capture_name),
             )
 
-    world.set_rule(get_pokemon_instance(world, "m009_009", 2), done_with_mission_6)
     if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_07"].label, get_quest_event(7)]:
             world.set_rule(
@@ -1288,8 +1338,6 @@ def set_mission_7_rules(world: PokemonRSOA):
         get_entrance(world, PInstanceEvent.CROAGUNK.event_name),
         done_with_mission_6,
     )
-
-    world.set_rule(get_pokemon_instance(world, "m001_011", 5), done_with_mission_6)
 
     world.set_rule(
         get_entrance(world, PInstanceEvent.CARNIVINE_2.event_name),
@@ -1396,6 +1444,31 @@ def set_mission_8_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(8)),
         get_deferred_event(world, can_complete),
     )
+
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = can_airlift_twice if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m019_003", 3), rule)
+    except KeyError:
+        ...
+    rule = (
+        True_() if random else Has(get_mission_event(16))
+    )  # by how I defined ship connections!!!
+    try:
+        world.set_rule(get_pokemon_instance(world, "m020_013", 0), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(8))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m020_010", 0), rule)
+    except KeyError:
+        ...
+    try:
+        for i in [0, 1]:
+            world.set_rule(get_pokemon_instance(world, "m020_014", i), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_9_rules(world: PokemonRSOA):
@@ -1572,7 +1645,6 @@ def set_mission_9_rules(world: PokemonRSOA):
         field_move=FieldMove(FieldMoveCategory.STINK, 1)
     )
     world.set_rule(get_connection(world, "m023_014", "m023_015"), can_stink)
-    #  unknown when koffings are accessble in m023_014
 
     world.set_rule(
         get_connection(world, "m023_015", "m023_016"), True_()  # beat spiritomb
@@ -1600,14 +1672,30 @@ def set_mission_9_rules(world: PokemonRSOA):
         get_deferred_event(world, can_complete),
     )
 
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = True_() if random else Has(get_mission_event(9))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m021_001", 6), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m022_002", 0), rule)
+    except KeyError:
+        ...
+    rule = (
+        access_stink_cutscene_room & can_stink if random else Has(get_mission_event(9))
+    )
+    try:
+        for i in [0, 1, 2]:
+            world.set_rule(get_pokemon_instance(world, "m023_014", i), rule)
+    except KeyError:
+        ...
+
 
 def set_mission_10_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
-
-    for map_name, i in [("m010_002", 3), ("m010_022", 6), ("m021_001", 6)]:
-        world.set_rule(
-            get_pokemon_instance(world, map_name, i), Has(get_mission_event(9))
-        )
 
     if world.options.capture_card_sanity == CaptureCardSanity.option_sanity:
         for loc in [data.locations["QUEST_15"].label, get_quest_event(15)]:
@@ -1752,6 +1840,35 @@ def set_mission_10_rules(world: PokemonRSOA):
         get_deferred_event(world, can_complete),
     )
 
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = True_() if random else Has(get_mission_event(16))
+    for m, i in [
+        ("m009_003", 9),
+        ("m009_003", 2),
+        ("m009_003", 3),
+        ("m024_001", 5),
+        ("m027_002", 7),
+        ("m028_026", 0),
+        ("m028_022b", 2),
+        ("m028_022b", 3),
+    ]:
+        try:
+            world.set_rule(get_pokemon_instance(world, m, i), rule)
+        except KeyError:
+            ...
+    rule = can_river_flow if random else Has(get_mission_event(16)) & can_river_flow
+    try:
+        for i in [11, 12]:
+            world.set_rule(get_pokemon_instance(world, "m009_004", i), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(14))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m028_003", 2), rule)
+    except KeyError:
+        ...
+
 
 def set_mission_11_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
@@ -1875,6 +1992,19 @@ def set_mission_11_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(11)),
         get_deferred_event(world, can_complete),
     )
+
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = has_top_m019_006 if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m019_006", 0), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        world.set_rule(get_pokemon_instance(world, "m019_011", 0), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_12_rules(world: PokemonRSOA):
@@ -2003,6 +2133,19 @@ def set_mission_12_rules(world: PokemonRSOA):
         get_deferred_event(world, can_complete),
     )
 
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    can_do_quests_14 = CanReachRegion(world.modified_regions["m036_001"].HUMAN_NAME)
+    rule = (
+        True_()
+        if random
+        else can_do_quests_14 & CanReachLocation(data.species[87].location_capture_name)
+    )
+    try:
+        world.set_rule(get_pokemon_instance(world, "m029_004", 5), rule)
+    except KeyError:
+        ...
+
 
 def set_mission_13_rules(world: PokemonRSOA):
     all_maps = MonSelect.get_rules_scope(world, world.options)
@@ -2072,6 +2215,15 @@ def set_mission_13_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(13)),
         get_deferred_event(world, can_complete),
     )
+
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        for m, i in [("m030_022", 1), ("m030_014", 0)]:
+            world.set_rule(get_pokemon_instance(world, m, i), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_14_rules(world: PokemonRSOA):
@@ -2151,12 +2303,6 @@ def set_mission_14_rules(world: PokemonRSOA):
             )
 
     world.set_rule(
-        get_pokemon_instance(world, "m029_004", 5),
-        CanReachLocation(data.species[87].location_capture_name)
-        & can_do_quests,  # relies on quest_05
-    )
-
-    world.set_rule(
         get_entrance(world, PInstanceEvent.SNEASEL.event_name),
         can_do_quests,
     )
@@ -2180,6 +2326,24 @@ def set_mission_14_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(14)),
         get_deferred_event(world, can_complete),
     )
+
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = (
+        cleared_village & all_maps.can_destroy_target("m034_001", 0)
+        if random
+        else Has(get_mission_event(16))
+    )
+    try:
+        world.set_rule(get_pokemon_instance(world, "m034_001", 10), rule)
+    except KeyError:
+        ...
+    rule = True_() if random else Has(get_mission_event(16))
+    try:
+        for m, i in [("m036_009", 0), ("m036_013", 0)]:
+            world.set_rule(get_pokemon_instance(world, m, i), rule)
+    except KeyError:
+        ...
 
 
 def set_mission_15_rules(world: PokemonRSOA):
@@ -2216,10 +2380,6 @@ def set_mission_15_rules(world: PokemonRSOA):
                 & CanReachLocation(data.species[219].location_capture_name),
                 #  just fighting
             )
-
-    world.set_rule(
-        get_pokemon_instance(world, "m028_003", 2), Has(get_mission_event(14))
-    )
 
     for b in [
         PInstanceEvent.MAGNEZONE,
@@ -2410,6 +2570,14 @@ def set_mission_16_rules(world: PokemonRSOA):
         get_location(world, get_mission_event(16)),
         get_deferred_event(world, can_complete),
     )
+    """randomize_pokemon"""
+    random = world.options.randomize_pokemon
+    rule = move_up_floor if random else Has(get_mission_event(16))
+    try:
+        for i in [0, 1]:
+            world.set_rule(get_pokemon_instance(world, "m038_008", i), rule)
+    except KeyError:
+        ...
 
 
 def set_completion_condition(world) -> None:

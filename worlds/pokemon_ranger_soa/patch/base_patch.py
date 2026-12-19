@@ -1,4 +1,4 @@
-import dataclasses
+from dataclasses import dataclass, field
 import struct
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, List, Tuple, Dict, Optional
@@ -16,18 +16,37 @@ if TYPE_CHECKING:
 NOP_INSTRUCTION = 0xE1_A0_0000  # mov r0, r0
 
 
-@dataclasses.dataclass
+@dataclass
 class ScriptMods:
-    CHAPTER_PATCHES: defaultdict[Any, list]
-    QUEST_PATCHES: defaultdict[Any, list]
-    FIELD_MAP_PATCHES: defaultdict[Any, list]
-    AREA_PATCHES: defaultdict[Any, list]
-    EVENTRECT_PATCHES: defaultdict[Any, list]
-    NPC_PATCHES: defaultdict[Any, list]
-    SYSTEM_PATCHES: defaultdict[Any, list]
-    EDITED_MES: defaultdict[Any, lambda: defaultdict[dict]]
+    CHAPTER_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    QUEST_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    FIELD_MAP_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    AREA_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    EVENTRECT_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    NPC_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    SYSTEM_PATCHES: defaultdict[Any, list] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    EDITED_MES: defaultdict[Any, dict] = field(
+        default_factory=lambda: defaultdict(dict)
+    )
+    SIZE_CHANGING: defaultdict[str, list[tuple[int, int, list[int]]]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
 
-    def write_in_place_patches(self, rom):
+    def write_in_place_patches(self, rom: Rom):
         for eventrect, writes in self.EVENTRECT_PATCHES.items():
             base_num = eventrect.strip("EventRect")[0:3]
             file_name = f"/data/Script/field/eventrect/er{base_num}/{eventrect}.fsb"
@@ -63,11 +82,16 @@ class ScriptMods:
             file_name = f"/data/Script/system/{system}.fsb"
             patch_script_in_place_four_bytes(rom, file_name, writes)
 
+    def write_size_patches(self, rom: Rom):
+        for file_name, patches in self.SIZE_CHANGING.items():
+            file_name = f"/data/Script/{file_name}.fsb"
+            patch_script_mutate_size(rom, file_name, patches)
+
 
 overlay_start: Dict[int, int] = {0: 0x0211C9E0, 1: 0x0211C9E0}
 
 
-@dataclasses.dataclass
+@dataclass
 class CodePatch:
     in_place_arm9: List[Tuple[int, int]]
     in_place_overlay: defaultdict[int, List[Tuple[int, int]]]
@@ -90,27 +114,97 @@ def patch_script_in_place_four_bytes(
     rom.files[file_name] = bytes(data)
 
 
-def patch_script_add_doduo(rom: Rom, file_name: str, locations: list[int]):
-    data = bytearray(rom.files[file_name])
+def patch_script_mutate_size(
+    rom: Rom, file_name: str, patches: List[Tuple[int, int, List[int]]]
+):
+    """needs a bit more testing, but surely functions!!!"""
+    file = bytearray(rom.files[file_name])
 
-    jumps = [0x0208]
+    code_start = int.from_bytes(file[0:4], "little")
+    function_start = int.from_bytes(file[4:8], "little")
+    symbol_start = int.from_bytes(file[8:12], "little")
 
-    code_len = int.from_bytes(data[0:4], "little")
-    code_start = 0x20
-    code_end = code_start + code_len
+    total_lines = len(file) // 4
+    deltas = [0] * (total_lines + 1)
+    for line_num, op, pa in sorted(patches, key=lambda x: x[0], reverse=True):
+        raw = b"".join(w.to_bytes(4, "little", signed=True) for w in pa)
+        pos = line_num * 4
+        if op == "insert":
+            file[pos:pos] = raw
+            deltas[line_num] += len(raw) // 4
+        elif op == "replace":
+            file[pos : pos + len(raw)] = raw
+        else:
+            raise ValueError(f"Unknown op: {op}")
 
-    for offset in range(4, 28, 4):
-        val = int.from_bytes(data[offset : offset + 4], "little")
-        if val == 0:
+    prefix = [0] * (total_lines + 1)
+    for i in range(total_lines):
+        prefix[i + 1] = prefix[i] + deltas[i]
+
+    code_shift = (prefix[function_start // 4] - prefix[code_start // 4]) * 4
+    new_function_start = function_start + code_shift
+    new_symbol_start = symbol_start + code_shift
+    file[4:8] = new_function_start.to_bytes(4, "little")
+    file[8:12] = new_symbol_start.to_bytes(4, "little")
+    file[12:16] = (int.from_bytes(file[12:16], "little") + code_shift).to_bytes(
+        4, "little"
+    )
+
+    skip_next = False
+    for i in range(code_start, function_start, 4):
+        if skip_next:
+            skip_next = False
             continue
-        new_val = val + len(locations) * 2
-        struct.pack_into("<I", data, offset, new_val)
-
-    for offset in range(code_start, code_end, 4):
-        instruction = int.from_bytes(data[offset : offset + 4], "little")
-
-        if (instruction >> 24) != 8:
+        shifted_i = i + prefix[i // 4] * 4
+        sig = file[shifted_i]
+        if sig == 0x11:
+            skip_next = True
             continue
+        if sig not in [0x3, 0x4, 0x8]:
+            if sig in [0x5, 0x1A, 0x1B]:  # not all 0x1a and 0x1b, just some
+                raise ValueError(
+                    f"file: {file_name} is not supported for patch_script_mutate_size due to using {sig}"
+                )
+            continue
+        if sig == 0x4:
+            skip_next = True
+
+        src_line = i // 4
+        if sig == 0x4:
+            orig_jump = int.from_bytes(
+                file[shifted_i + 4 : shifted_i + 8], "little", signed=True
+            )
+        else:
+            orig_jump = int.from_bytes(
+                file[shifted_i + 2 : shifted_i + 4], "little", signed=True
+            )
+
+        dst_line = max(0, min(total_lines, src_line + orig_jump))
+        offset = (
+            (prefix[dst_line] - prefix[src_line])
+            if orig_jump > 0
+            else -(prefix[src_line] - prefix[dst_line])
+        )
+        if not offset:
+            continue
+
+        if sig == 0x4:
+            file[shifted_i + 4 : shifted_i + 8] = (orig_jump + offset).to_bytes(
+                4, "little", signed=True
+            )
+            continue
+        file[shifted_i + 2 : shifted_i + 4] = (orig_jump + offset).to_bytes(
+            2, "little", signed=True
+        )
+
+    for i in range(new_function_start, new_symbol_start, 12):
+        orig_fn_line = int.from_bytes(file[i + 8 : i + 12], "little")
+        offset = prefix[min(orig_fn_line, total_lines)]
+        if not offset:
+            continue
+        file[i + 8 : i + 12] = (orig_fn_line + offset).to_bytes(4, "little")
+
+    rom.files[file_name] = bytes(file)
 
 
 def message_file_to_json(rom, category: str, name: str) -> dict[int, str]:
@@ -156,7 +250,9 @@ def json_to_mes(rom, inp: dict[int, str], category: str, name: str):
     rom.files[file_name] = bytes(out)
 
 
-def list_of_same_patches(change: int, addresses: list[int]) -> list[tuple[int, int]]:
+def list_of_same_patches(
+    change: int, addresses: list[int] | range
+) -> list[tuple[int, int]]:
     return [(i, change) for i in addresses]
 
 
@@ -169,6 +265,8 @@ def scripts_random_pokemon_encounters(
 ):
     if not bool(slot_data["randomize_pokemon"]):
         return
+
+    scripts_earlier_rando_stuff(mods, slot_data)
 
     try:
         script_mons = orjson.loads(
@@ -737,6 +835,61 @@ def scripts_random_pokemon_encounters(
         ]
 
 
+def scripts_earlier_rando_stuff(mods: ScriptMods, slot_data):
+    mods.CHAPTER_PATCHES["c020"] += [
+        (10, 1 << 16 | 0x10),
+    ]
+
+    # fmt: off
+    ch_w_copied_code = [
+        # 2, 3, 5, 7, 9, 11, 13, 15,  # 18,?? not same spot likely
+        21, 23, 24, 26, 27, 28, 29, 30, 31, 33, 36, 38, 39,
+        41, 43, 45, 46, 48, 50, 51, 52, 53, 54, 55,
+        56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69
+    ]
+
+    for chapter in ch_w_copied_code:
+        code = []
+        code += [(i, 0x0) for i in range(50, 148 + 1)]  # m001_002 (required early!) + charmander
+        code += [(i, 0x0) for i in range(300, 335 + 1)]  # shiftry + leafeon + floatzel 1
+        code += [(i, 0x0) for i in range(483, 506 + 1)]  # floatzel 2 + aerodactyl
+        code += [(i, 0x0) for i in range(525, 536 + 1)]  # rampardos
+        code += [(i, 0x0) for i in range(573, 686 + 1)]
+        # magmortar + infernape + charizard + lickilicky + magnezone + 2 ralts + altaria + 3 koffing
+        # code += [(i, 0x0) for i in range(687, 698 + 1)]  # magneton (ranger net)
+        code += [(i, 0x0) for i in range(699, 764 + 1)]  # salamence + glaceon + 2 weavile castle + froslass + porygon-z
+        code += [(i, 0x0) for i in range(777, 842 + 1)]  # weavile hideout + flygon + dusknoir + garchomp + 2 gallade
+        code += [(i, 0x0) for i in range(924, 935 + 1)]  # gastly
+
+        mods.CHAPTER_PATCHES[f"c{chapter:03}"] = code
+
+    mods.QUEST_PATCHES["q005"] += list_of_same_patches(0x0, range(66, 68 + 1)) \
+                                + list_of_same_patches(0x0, range(287, 289 + 1))
+    # lumineon
+    mods.QUEST_PATCHES["q007"] += list_of_same_patches(0x0, range(66, 68 + 1)) \
+                                + list_of_same_patches(0x0, range(455, 457 + 1))
+    # ambipom
+    mods.QUEST_PATCHES["q008"] += list_of_same_patches(0x0, range(61, 63 + 1)) \
+                                  + list_of_same_patches(0x0, range(455, 457 + 1))
+    # eevee
+    mods.QUEST_PATCHES["q015"] += list_of_same_patches(0x0, range(53, 59 + 1)) \
+                                + list_of_same_patches(0x0, range(519, 524 + 1))
+    # 2 murkrow
+    mods.QUEST_PATCHES["q024"] += list_of_same_patches(0x0, range(66, 68 + 1)) \
+                                + list_of_same_patches(0x0, range(240, 242 + 1))
+    # omastar
+    mods.QUEST_PATCHES["q028"] += list_of_same_patches(0x0, range(66, 68 + 1)) \
+                                + list_of_same_patches(0x0, range(1017, 1019 + 1))
+    # dragonair
+    mods.QUEST_PATCHES["q030"] += list_of_same_patches(0x0, range(74, 76 + 1)) \
+                                + list_of_same_patches(0x0, range(1242, 1244 + 1))
+    # roserade
+    mods.QUEST_PATCHES["q054"] += list_of_same_patches(0x0, range(3045, 3048 + 1)) \
+                                + list_of_same_patches(0x0, range(3145, 3146 + 1))
+    # celebi and doduo (no clue if properly)
+    # fmt: on
+
+
 def scripts_staraptor(mods: ScriptMods, slot_data):
     if "Early Staraptor" not in slot_data.get("optional_patches", []):
         return
@@ -787,6 +940,21 @@ def scripts_staraptor(mods: ScriptMods, slot_data):
             # m018
             # PUSH 43		; @563  -> PUSH 0
             (563, 0x00_00_00_10),
+        ]
+
+        if True:
+            continue
+        # doduo
+        mods.CHAPTER_PATCHES[chapter] += [
+            #  more before this point in the scripts
+            # m009_012
+            (338, 0x00_00_00_10),
+            # m010_003
+            (362, 0x00_00_00_10),
+            # m015_001  unsure if possible
+            (422, 0x00_00_00_10),
+            # m017_001
+            (539, 0x00_00_00_10),
         ]
 
 
@@ -948,6 +1116,13 @@ def scripts_partner_as_item(mods: ScriptMods, slot_data):
     unlock_partner_as_items = slot_data.get("partner_sanity")
     if not unlock_partner_as_items:
         return
+    """makes the starters able to show up in partner farm from the start of the game"""
+    mods.FIELD_MAP_PATCHES["m008_006"] += [
+        (209, 0 << 16 | 0x10),
+        (239, 0 << 16 | 0x10),
+        (362, 0 << 16 | 0x10),
+    ]
+
     mods.CHAPTER_PATCHES["c029"] += [(4914, 0x0), (4915, 0x0)]
 
     mods.CHAPTER_PATCHES["c036"] += [(2772, 0x0), (2773, 0x0)]
@@ -1013,6 +1188,41 @@ def scripts_partner_as_item(mods: ScriptMods, slot_data):
         #  PUSH 1		; @1449
         (1449, 0x00_D2_00_08),
     ]
+
+    # fmt: off
+    mods.SIZE_CHANGING["field/map/m008/m008_006"] += [
+        (10, "insert",
+         [                        0x089B0001, 0x00000012,
+          0x00160010, 0x000e0016, 0x00270208, 0x089b0001,
+          0x00000012, 0x00150010, 0x000b0016, 0x00060208,
+          0x00080010, 0x08830101, 0x00000012, 0x00010010,
+          0x000b0016, 0x001c0108, 0x00000011, 0x02032003,
+          0x08360101, 0x00000011, 0x02032004, 0x08360101,
+          0x00000011, 0x02032005, 0x08360101, 0x00000011,
+          0x02032006, 0x08360101, 0x00000011, 0x02032007,
+          0x08360101, 0x00000011, 0x02032008, 0x08360101,
+          0x00000011, 0x02032009, 0x08360101, 0x00000011,
+          0x0203200a, 0x08360101, 0x00000011, 0x0203200b,
+          0x08360101, 0x00030006]
+         )
+    ]
+
+    mods.SIZE_CHANGING["field/map/m008/m008_008"] += [
+        (10, "insert",
+         [                        0x089B0001, 0x00000012,
+          0x00160010, 0x000e0016, 0x00240208, 0x089b0001,
+          0x00000012, 0x00150010, 0x000b0016, 0x00060208,
+          0x00080010, 0x08830101, 0x00000012, 0x00010010,
+          0x000b0016, 0x00190108, 0x00000011, 0x02034000,
+          0x08360101, 0x00000011, 0x02034001, 0x08360101,
+          0x00000011, 0x02034002, 0x08360101, 0x00000011,
+          0x02034003, 0x08360101, 0x00000011, 0x02034004,
+          0x08360101, 0x00000011, 0x02034005, 0x08360101,
+          0x00000011, 0x02034006, 0x08360101, 0x00000011,
+          0x02034007, 0x08360101, 0x00030006]
+         )
+    ]
+    # fmt: on
 
 
 def scripts_auto_advance_auto_close(mods: ScriptMods, slot_data):
@@ -1097,52 +1307,53 @@ def scripts_capture_card_sanity(mods: ScriptMods, slot_data):
 
 def scripts_skip_school(rom, mods: ScriptMods, slot_data, prsoa_patch_instance):
     """Skip school"""
-    if "Skip School" in slot_data.get("optional_patches", []):
-        from ._data import c016
-        from ._data import c020
+    if "Skip School" not in slot_data.get("optional_patches", []):
+        return
+    from ._data import c016
 
-        c006 = bytearray(rom.files[f"/data/Script/chapter/c006.fsb"])
-        struct.pack_into("<I", c006, 4 * 12, 0x00_14_00_10)
+    c006 = bytearray(rom.files[f"/data/Script/chapter/c006.fsb"])
+    struct.pack_into("<I", c006, 4 * 12, 0x00_14_00_10)
 
-        rom.files[f"/data/Script/chapter/c006.fsb"] = bytes(c006)
-        rom.files[f"/data/Script/chapter/c016.fsb"] = c016
-        rom.files[f"/data/Script/chapter/c020.fsb"] = c020
+    rom.files[f"/data/Script/chapter/c006.fsb"] = bytes(c006)
+    rom.files[f"/data/Script/chapter/c016.fsb"] = c016
 
-        mes = message_file_to_json(rom, "chapter", "chapter020_mes_us")
+    mods.CHAPTER_PATCHES["c020"] += [(15, 1 << 16 | 0x10)]
+
+    mes = message_file_to_json(rom, "chapter", "chapter020_mes_us")
+
+    mes[1] = (
+        "What is your favourite of the three?[E]Starly, Pachirichu or Munchlax?[E]Will you choose Pachirichu?[Q]"
+    )
+    mes[2] = "How about Starly?[Q]"
+    mes[3] = "Alright alright, Munchlax![Q]"
+    mes[4] = "Come on now! Let's try this again."
+
+    partners = prsoa_patch_instance.files.get("partners.txt")
+    if partners:
+        partners = orjson.loads(partners)
+
+        starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
+
+        """TODO verify accuracy whenever you change c020"""
+        mods.CHAPTER_PATCHES["c020"] += [
+            #  PUSH 417                ; @99
+            (99, pach.national_id << 16 | 0x10),
+            #  PUSH 396                ; @131
+            (131, starly.national_id << 16 | 0x10),
+            #  PUSH 446                ; @163
+            (163, munch.national_id << 16 | 0x10),
+        ]
 
         mes[1] = (
-            "What is your favourite of the three?[E]Starly, Pachirichu or Munchlax?[E]Will you choose Pachirichu?[Q]"
+            mes[1]
+            .replace("Starly", starly.name)
+            .replace("Pachirichu", pach.name)
+            .replace("Munchlax", munch.name)
         )
-        mes[2] = "How about Starly?[Q]"
-        mes[3] = "Alright alright, Munchlax![Q]"
-        mes[4] = "Come on now! Let's try this again."
+        mes[2] = mes[2].replace("Starly", starly.name)
+        mes[3] = mes[3].replace("Munchlax", munch.name)
 
-        partners = prsoa_patch_instance.files.get("partners.txt")
-        if partners:
-            partners = orjson.loads(partners)
-
-            starly, pach, munch, *_ = [data.form_id_to_species[i] for i in partners]
-
-            """TODO verify accuracy whenever you change c020"""
-            mods.CHAPTER_PATCHES["c020"] += [
-                #  PUSH 417                ; @99
-                (99, pach.national_id << 16 | 0x10),
-                #  PUSH 396                ; @131
-                (131, starly.national_id << 16 | 0x10),
-                #  PUSH 446                ; @163
-                (163, munch.national_id << 16 | 0x10),
-            ]
-
-            mes[1] = (
-                mes[1]
-                .replace("Starly", starly.name)
-                .replace("Pachirichu", pach.name)
-                .replace("Munchlax", munch.name)
-            )
-            mes[2] = mes[2].replace("Starly", starly.name)
-            mes[3] = mes[3].replace("Munchlax", munch.name)
-
-        json_to_mes(rom, mes, "chapter", "chapter020_mes_us")
+    json_to_mes(rom, mes, "chapter", "chapter020_mes_us")
 
 
 def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instance):
@@ -1301,6 +1512,11 @@ def script_base_archipelago(rom, mods: ScriptMods, slot_data, prsoa_patch_instan
     ]
 
     """mission 6"""
+    """fixes a real bug in the game where the spearow never gets set back to being available"""
+    mods.CHAPTER_PATCHES["c036"] += [
+        # PUSH32 17235970		; @462 -> 17235969
+        (463, 17235969)
+    ]
     """Enables backtracking before completing mission 6
     The eventrect enables backtracking, the map script
     prevents ending the chapter before completing all the required
@@ -1576,16 +1792,13 @@ def patch(
 
     code_patching(rom, world_package, prsoa_patch_instance, files_dump, slot_data)
 
-    mods = ScriptMods(
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(list),
-        defaultdict(lambda: defaultdict(dict)),
-    )
+    mods = ScriptMods()
+
+    """replaces chapter 20 with custom code to trigger setup for whatever I want after school is done."""
+    from ._data import c020
+
+    rom.files[f"/data/Script/chapter/c020.fsb"] = c020
+
     """mostly in place patches"""
     script_base_archipelago(rom, mods, slot_data, prsoa_patch_instance)
     scripts_random_partners(mods, prsoa_patch_instance)
@@ -1596,11 +1809,10 @@ def patch(
     scripts_auto_advance_auto_close(mods, slot_data)
     scripts_capture_card_sanity(mods, slot_data)
     scripts_random_pokemon_encounters(prsoa_patch_instance, mods, slot_data)
-
-    """replaces chapter 20, but also used the patcher"""
     scripts_skip_school(rom, mods, slot_data, prsoa_patch_instance)
 
     mods.write_in_place_patches(rom)
+    mods.write_size_patches(rom)
 
 
 def code_patch_glow_color(code_patches: CodePatch, slot_data):
@@ -1646,13 +1858,14 @@ def code_patch_syscall_object_drop_down_equivalent(code_patches: CodePatch, slot
         (set_height_addr + 8, 0xE5_80_40_90),  # str r4,[r0,#0x90]
         (set_height_addr + 12, 0xE5_80_10_8C),  # str r1,[r0,#0x8c]
         (set_height_addr + 16, 0xE1_2F_FF_1E),  # bx lr
-        #  Patches SyscallMoveObjectHeight to load the height from the change_height flag into r1
-        # -- 3 lines of code ---
-        (0x2DD78, 0xEB_00_03_B7),  # bl 0x0202ec5c
-        (move_height_addr, 0xE5_90_10_90),  # ldr r1,[r0,#90]
-        (move_height_addr + 4, 0xE2_41_10_02),  # sub r1,r1,#0x2
-        (move_height_addr + 8, 0xE1_2F_FF_1E),  # bx lr
-        #
+        # # Does not work for example airlift
+        # #  Patches SyscallMoveObjectHeight to load the height from the change_height flag into r1
+        # # -- 3 lines of code ---
+        # (0x2DD78, 0xEB_00_03_B7),  # bl 0x0202ec5c
+        # (move_height_addr, 0xE5_90_10_90),  # ldr r1,[r0,#90]
+        # (move_height_addr + 4, 0xE2_41_10_02),  # sub r1,r1,#0x2
+        # (move_height_addr + 8, 0xE1_2F_FF_1E),  # bx lr
+        # #
         #  Patches SyscallObjectHeightOnGround to check for the changing_height flag rather
         #  than its actual height. Could be unsafe and break certain uses of it!!!
         (0x2D208, 0xEB_00_06_96),  # bl 0x0202EC68

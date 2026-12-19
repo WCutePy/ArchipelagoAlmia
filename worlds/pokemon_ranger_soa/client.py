@@ -95,7 +95,7 @@ def _cmd_deathlink(self: "BizHawkClientCommandProcessor", percentage: int = "") 
 
 
 def _cmd_set_auto_speed(
-    self: "BizHawkClientCommandProcessor", scroll: int, close: int
+    self: "BizHawkClientCommandProcessor", scroll: int = "", close: int = ""
 ) -> None:
     """Sets the auto scroll and auto close speeds if enabled.
     Values reset to YAML on ROM reload.
@@ -114,12 +114,22 @@ def _cmd_set_auto_speed(
         self.output(
             f"Auto scroll has been deactivated by the YAML.\nIt can not be enabled"
         )
-    scroll = int(scroll)
-    if not 0 <= scroll <= 255:
+        return
+    try:
+        scroll = int(scroll)
+        if not 0 <= scroll <= 255:
+            raise ValueError
+    except ValueError:
         self.output(f"scroll needs to be an integer between 0 and 255")
-    close = int(close)
-    if not 0 <= close <= 255:
+        return
+
+    try:
+        close = int(close)
+        if not 0 <= close <= 255:
+            raise ValueError
+    except ValueError:
         self.output(f"close needs to be an integer between 0 and 255")
+        return
 
     async_start(
         bizhawk.write(
@@ -262,12 +272,17 @@ class PokemonRangerSOA(BizHawkClient):
                         self.ram,
                     ),
                     (RECEIVED_ITEM_ADDRESS.first, 3, self.ram),
-                    (data.ram_addresses["CURRENT_MISSION"].first, 3, self.ram),
+                    (data.ram_addresses["CURRENT_MISSION"].first, 7, self.ram),
                     (data.ram_addresses["SAVE_START"].first, 0x1C, self.ram),
                     (data.ram_addresses["QUEST_TABLE_ADDRESS"].first, 60, self.ram),
                     (
                         data.ram_addresses["POKE_ID_TABLE_ADDRESS"].first + 2,
                         1,
+                        self.ram,
+                    ),
+                    (
+                        data.ram_addresses["EVENT_VARS"].first,
+                        16 * 4,  # TODO set to how many you want to read at once
                         self.ram,
                     ),
                 ],
@@ -280,9 +295,11 @@ class PokemonRangerSOA(BizHawkClient):
             num_receieved_items = int.from_bytes(read_result[2], "little")
             current_mission = read_result[3][0]
             last_mission_id = read_result[3][2]
+            chapter = read_result[3][6]
             room_id = int.from_bytes(read_result[4][0x1B:0x1D], "little")
             quest_bytes = read_result[5]
             game_reset = read_result[6][0] == 0
+            event_vars = read_result[7]
 
             if (
                 game_state
@@ -318,7 +335,9 @@ class PokemonRangerSOA(BizHawkClient):
             capture_count = len(local_captures)
             del local_captures
 
-            mission_checked: Set[int] = self.check_missions(ctx, last_mission_id)
+            mission_checked: Set[int] = self.check_missions(
+                ctx, last_mission_id, chapter, event_vars
+            )
             local_checked_locations |= mission_checked
 
             quests_checked: Set[int] = self.check_quests(quest_bytes)
@@ -369,12 +388,21 @@ class PokemonRangerSOA(BizHawkClient):
         return local_captures
 
     def check_missions(
-        self, ctx: "BizHawkClientContext", last_mission_id: int
+        self,
+        ctx: "BizHawkClientContext",
+        last_mission_id: int,
+        chapter: int,
+        event_vars: bytes,
     ) -> Set[int]:
         mission_checked: Set[int] = set()
         last_mission = 0
         if last_mission_id == 33:
             mission_checked.add(location_category_to_id(0, LocationCategory.MISSION))
+        elif not last_mission_id and chapter == 21:
+            if event_vars[4 * 8] > 0:
+                mission_checked.add(
+                    location_category_to_id(0, LocationCategory.MISSION)
+                )
         elif last_mission_id:
             for i in range(min(last_mission_id + 1, 17)):
                 last_mission = i

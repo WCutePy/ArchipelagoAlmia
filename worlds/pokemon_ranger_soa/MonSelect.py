@@ -410,8 +410,8 @@ class MonSelect:
         """
         goals = {
             0: cls.goal_school,
-            2: cls.goal_marine_cave,
-            3: cls.goal_forest_fire,
+            2: cls.goal_mission_2,
+            3: cls.goal_mission_3,
             4: cls.goal_mission_4,
             5: cls.goal_mission_5,
             6: cls.goal_mission_6,
@@ -458,8 +458,6 @@ class MonSelect:
             },
             exclude={
                 "m001_001": [2],
-                "m001_002": [6, 12],
-                "m001_011": [5],
                 "m001_013": [],
                 "m001_014": [],
                 "m003_001": [0, 3],
@@ -473,14 +471,19 @@ class MonSelect:
             ],
         )
 
-        m.exclude["m001_002"] += [3, 4, 8, 11]  # TODO map limit
+        m.exclude["m001_002"] = [3, 4, 8, 11]  # TODO map limit
 
         if options.get_skip_school():
             m.event_mon = []
+        if not options.randomize_pokemon:
+            m.exclude["m001_002"] += [6, 12]  # TODO change with rando change
+            m.exclude |= {
+                "m001_011": [5],
+            }
         return m
 
     @classmethod
-    def goal_marine_cave(
+    def goal_mission_2(
         cls, world: PokemonRSOA, options: PokemonRSOAOptions
     ) -> MonSelect:
         """
@@ -497,30 +500,32 @@ class MonSelect:
         return base
 
     @classmethod
-    def goal_forest_fire(
+    def goal_mission_3(
         cls, world: PokemonRSOA, options: PokemonRSOAOptions
     ) -> MonSelect:
-        base = cls.goal_marine_cave(world, options)
+        base = cls.goal_mission_2(world, options)
         base.include |= {
             "m009_002": [],
             "m009_001a": [],
             "m009_009": [],
             "m009_004": [8],
         }
-        base.exclude |= {"m009_009": [2, 3]}
         base.exclude |= {
             "m009_002": [4, 7, 8, 9, 10, 11, 13, 14, 15, 17, 16, 18],
         }  # TODO map limit
 
         base.event_mon += [PInstanceEvent.MILTANK, PInstanceEvent.BUDEW_4]
         base.events += [PREvent.GIVE_HAPPINY_TO_MIMI]
+
+        if not options.randomize_pokemon:
+            base.exclude |= {"m009_009": [2, 3]}
         return base
 
     @classmethod
     def goal_mission_4(
         cls, world: PokemonRSOA, options: PokemonRSOAOptions
     ) -> MonSelect:
-        base = cls.goal_forest_fire(world, options)
+        base = cls.goal_mission_3(world, options)
         base.include |= {
             "m009_001b": [2, 3, 4, 8],  # rest is copied over
             "m009_008": [],
@@ -543,6 +548,7 @@ class MonSelect:
                 0,
                 5,
                 7,
+                11,
                 # missing: 4, 8, 11, 15, 16, 17
                 # on completed save has: 11, 15
             ],  # port
@@ -551,21 +557,25 @@ class MonSelect:
             "m010_022": [],
         }
 
-        base.exclude |= {"m010_002": [3], "m010_022": [6]}
-
         # TODO map limit
         base.exclude["m010_003"] = [1, 7, 8, 9, 10, 12, 13, 14, 16, 17]
+
+        base.event_mon += [
+            PInstanceEvent.RATATA_4,
+            PInstanceEvent.TOXICROAK,
+        ]
+        base.events += [PREvent.RESCUE_PUELTOWN]
 
         if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
             base.exclude["m009_008"] = [
                 4,
                 5,
             ]  # TODO drop this when achievable in vanilla.
-        base.event_mon += [
-            PInstanceEvent.RATATA_4,
-            PInstanceEvent.TOXICROAK,
-        ]
-        base.events += [PREvent.RESCUE_PUELTOWN]
+            base.exclude |= {
+                "m010_002": [3],
+                "m010_022": [6],
+            }
+            base.include["m010_003"].remove(11)
         return base
 
     @classmethod
@@ -603,17 +613,21 @@ class MonSelect:
             "m017_006": [],
         }
         base.include["m011_005"] = []  # all are now available
-        base.include["m010_003"] += [11]  # quest eevee
 
         base.exclude |= {
             "m015_001": [0, 1],  # doduo
-            "m015_004": [7],  # floatzel
-            "m016_003": [0],  # aerodactyl
             "m016_002": [2],  # cherrim, could not find that one
-            "m016_004": [2],  # rampardos only becomes accessible later.
         }
 
         base.event_mon += [PInstanceEvent.RAMPARDOS]
+
+        if not options.randomize_pokemon:
+            base.exclude |= {
+                "m015_004": [7],  # floatzel
+                "m016_003": [0],  # aerodactyl
+                "m016_004": [2],  # rampardos
+            }
+            base.include["m010_003"].append(11)  # quest eevee
         return base
 
     @classmethod
@@ -622,8 +636,6 @@ class MonSelect:
     ) -> MonSelect:
         base = cls.goal_mission_6(world, options)
 
-        base.exclude["m009_009"].remove(2)  # ambipom
-
         # doduo
         del base.exclude["m001_001"]  # doduo
         base.exclude["m003_001"].remove(3)
@@ -631,7 +643,6 @@ class MonSelect:
         base.include["m009_012"].append(0)
         base.include["m010_003"].append(15)
         del base.exclude["m015_001"]  # doduo
-        del base.exclude["m001_011"]  # ghastly TODO
 
         base.event_mon += [
             PInstanceEvent.TURTWIG,
@@ -639,6 +650,9 @@ class MonSelect:
             PInstanceEvent.CARNIVINE_2,
         ]
 
+        if not options.randomize_pokemon:
+            base.exclude["m009_009"].remove(2)  # ambipom
+            del base.exclude["m001_011"]  # ghastly
         return base
 
     @classmethod
@@ -664,11 +678,12 @@ class MonSelect:
             "m020_004": [],
             "m020_011": [],
             "m020_016": [],  # is this correct??? TODO
+            "m020_010": [],
+            "m020_014": [],
         }
 
-        base.exclude["m019_003"] = [0, 3]
+        base.exclude["m019_003"] = [0]
         base.exclude["m019_001"] = [0, 4]
-        base.exclude["m020_013"] = [0]
 
         base.event_mon += [
             PInstanceEvent.SLUGMA,
@@ -683,6 +698,11 @@ class MonSelect:
             PInstanceEvent.DRAPION,
         ]
 
+        if not options.randomize_pokemon:
+            base.exclude["m019_003"].append(3)
+            base.exclude["m020_013"] = [0]
+            base.exclude["m020_010"] = [0]
+            base.exclude["m020_014"] = [0, 1]
         return base
 
     @classmethod
@@ -692,14 +712,12 @@ class MonSelect:
         base = cls.goal_mission_8(world, options)
 
         base.include |= {
-            "m020_010": [0],
-            "m020_014": [0, 1],
             "m021_001": [],
             "m021_002": [],
             "m022_001": [],
             # post koffing_3, 2, 5, 4, 3, 1, 8, 10, 0
             "m022_003": [],
-            "m022_002": [1],
+            "m022_002": [],
             "m023_001": [],
             "m023_002": [],
             "m023_003": [],
@@ -715,16 +733,9 @@ class MonSelect:
             "m023_013": [],
             "m023_015": [],
             "m023_016": [],
+            "m023_014": [],
         }
 
-        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
-            base.exclude["m023_010"] = []
-            base.exclude["m023_016"] = []
-            base.exclude["m009_008"].remove(4)
-
-        # del base.exclude["m001_002"]  # charmander are now present from the ship
-        base.exclude["m001_002"].remove(6)
-        base.exclude["m001_002"].remove(12)
         # staraptor's are now available
         del base.exclude["m003_001"]
         del base.exclude["m007_001"]
@@ -736,9 +747,8 @@ class MonSelect:
         base.include["m018_001"].append(3)
 
         base.exclude |= {
-            "m021_001": [6],
-            "m022_003": [1],
-        }  # vespiqueen, probably quest related
+            "m022_003": [1],  # ranger net only
+        }
 
         base.event_mon += [
             PInstanceEvent.SHIELDON,
@@ -747,6 +757,23 @@ class MonSelect:
             PInstanceEvent.KOFFING_3,
             PInstanceEvent.SPIRITOMB,
         ]
+
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+            base.exclude["m023_010"] = []
+            base.exclude["m023_016"] = []
+            base.exclude["m009_008"].remove(4)
+
+            # del base.exclude["m001_002"]  # charmander are now present from the ship
+            base.exclude["m001_002"].remove(6)
+            base.exclude["m001_002"].remove(12)
+            del base.exclude["m020_010"]
+            del base.exclude["m020_014"]
+
+            base.exclude |= {
+                "m021_001": [6],
+                "m022_002": [0],
+                "m023_014": [],
+            }
 
         return base
 
@@ -757,7 +784,6 @@ class MonSelect:
         base = cls.goal_mission_9(world, options)
 
         base.include |= {
-            "m023_014": [],
             "m009_003": [],
             "m009_004": [],
             "m009_006": [],
@@ -789,31 +815,14 @@ class MonSelect:
             "m028_017": [],
             "m028_024": [],
             "m028_016": [],
+            "m028_026": [],
+            "m028_022b": [2, 3],
         }
 
         base.exclude |= {
-            "m009_003": [2, 3, 9],
-            "m009_004": [11, 12],
-            "m024_001": [5],
-            "m027_002": [7],
-            "m028_003": [2],
-            "m028_026": [0],
             "m028_022a": [],
-            "m028_022b": [],
             "m028_023": [],  # lucario
         }
-
-        del base.exclude["m010_002"]  # murkrow
-        del base.exclude["m010_022"]  # murkrow
-        del base.exclude["m021_001"]  # vespiqueen
-        # floatzel
-        del base.exclude["m009_009"]
-        del base.exclude["m015_004"]
-
-        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
-            base.exclude["m009_006"] = []
-            base.exclude["m028_024"] = [0]
-            base.exclude["m009_003"].append(11)
 
         base.event_mon += [
             PInstanceEvent.CHIMCHAR,
@@ -825,6 +834,29 @@ class MonSelect:
             PInstanceEvent.FROSLASS,
             PInstanceEvent.LUCARIO,
         ]
+
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+            base.exclude["m009_006"] = []
+            base.exclude["m028_024"] = [0]
+
+            base.exclude |= {
+                "m009_003": [2, 3, 9],
+                "m009_004": [11, 12],
+                "m024_001": [5],
+                "m027_002": [7],
+                "m028_003": [2],
+                "m028_026": [0],
+                "m028_022b": [2, 3],
+            }
+
+            base.exclude["m009_003"].append(11)  # torterra
+            del base.exclude["m010_002"]  # murkrow
+            del base.exclude["m010_022"]  # murkrow
+            del base.exclude["m021_001"]  # vespiqueen
+            # floatzel
+            del base.exclude["m009_009"]
+            del base.exclude["m015_004"]
+            del base.exclude["m023_014"]
 
         return base
 
@@ -843,17 +875,11 @@ class MonSelect:
         }
 
         base.exclude |= {
-            "m019_006": [0],
             "m019_007": [8, 9, 10],
-            "m019_011": [0],
         }
 
         base.exclude["m019_003"].remove(0)
         del base.exclude["m019_001"]
-
-        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
-            del base.exclude["m009_008"]
-            base.exclude["m009_003"].remove(11)
 
         base.event_mon += [
             PInstanceEvent.PIPLUP,
@@ -865,6 +891,17 @@ class MonSelect:
             PInstanceEvent.INFERNAPE,
             PInstanceEvent.HEATRAN,
         ]
+
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+            del base.exclude["m009_008"]
+            base.exclude["m009_003"].remove(11)
+
+            base.exclude |= {
+                "m019_006": [0],
+                "m019_011": [0],
+            }
+        else:
+            del base.exclude["m019_003"]  # now empty
 
         return base
 
@@ -881,8 +918,6 @@ class MonSelect:
             "m029_004": [],
         }
 
-        base.exclude["m029_004"] = [5]
-
         base.event_mon += [
             PInstanceEvent.SNOVER,
             PInstanceEvent.HORSEA_2,
@@ -893,6 +928,9 @@ class MonSelect:
             PInstanceEvent.GOREBYSS,
             PInstanceEvent.KINGDRA,
         ]
+
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+            base.exclude["m029_004"] = [5]
 
         return base
 
@@ -919,10 +957,12 @@ class MonSelect:
             "m030_019": [],
             "m030_020": [],
             "m030_021": [],
+            "m030_022": [],
+            "m030_014": [],
         }
 
         base.exclude |= {
-            "m030_022": [],
+            "m030_022": [0],
         }
 
         base.event_mon += [
@@ -940,6 +980,10 @@ class MonSelect:
             PInstanceEvent.MACHAMP_2,
             PInstanceEvent.GLISCOR,
         ]
+
+        if options.randomize_pokemon == RandomizePokemonEncounters.option_vanilla:
+            base.exclude["m030_022"].append(1)
+            base.exclude["m030_014"] = [0]
 
         return base
 
@@ -970,13 +1014,8 @@ class MonSelect:
         }
 
         base.exclude |= {
-            "m034_001": [10],  # flygon
-            "m036_009": [3],  # dusknoir
-            "m036_013": [0],  # garchomp
             "m036_017": [],  # cresselia
         }
-
-        del base.exclude["m029_004"]  # quest omanyte
 
         base.event_mon += [
             PInstanceEvent.CRESSELIA,
@@ -986,6 +1025,14 @@ class MonSelect:
             PInstanceEvent.GARCHOMP,
             PInstanceEvent.BIDOOF_8,
         ]
+
+        if not options.randomize_pokemon:
+            base.exclude |= {
+                "m034_001": [10],  # flygon
+                "m036_009": [3],  # dusknoir
+                "m036_013": [0],  # garchomp
+            }
+            del base.exclude["m029_004"]  # quest omanyte
 
         return base
 
@@ -999,14 +1046,16 @@ class MonSelect:
 
         base.exclude |= {}
 
-        del base.exclude["m028_003"]  # dragonair
-
         base.event_mon += [
             PInstanceEvent.MAGNEZONE,
             PInstanceEvent.CLAYDOL_2,
             PInstanceEvent.ELECTIVIRE,
             PInstanceEvent.GARCHOMP,
         ]
+
+        if not options.randomize_pokemon:
+            del base.exclude["m028_003"]  # dragonair
+
         return base
 
     @classmethod
@@ -1035,6 +1084,7 @@ class MonSelect:
             "m039_008a": [],
             "m039_002": [],
             "m039_009": [],
+            "m038_008": [],
         }
 
         base.exclude |= {}
@@ -1083,6 +1133,35 @@ class MonSelect:
             PInstanceEvent.DUSKNOIR,
             PInstanceEvent.DARKRAI,
         ]
+
+        if not options.randomize_pokemon:
+            base.exclude |= {"m038_008": [0, 1]}
+
+        return base
+
+    @classmethod
+    def goal_mission_17(
+        cls, world: PokemonRSOA, options: PokemonRSOAOptions
+    ) -> MonSelect:
+        base = cls.goal_mission_16(world, options)
+
+        if not options.randomize_pokemon:
+            del base.exclude["m016_003"]
+            del base.exclude["m016_004"]
+            del base.exclude["m019_003"]
+            del base.exclude["m009_004"]
+            del base.exclude["m022_002"]
+            del base.exclude["m024_001"]
+            del base.exclude["m027_002"]
+            del base.exclude["m028_026"]
+            del base.exclude["m028_022b"]
+            del base.exclude["m019_011"]
+            del base.exclude["m030_014"]
+            base.exclude["m030_022"].remove(1)
+            del base.exclude["m034_001"]
+            del base.exclude["m036_009"]
+            del base.exclude["m036_013"]
+            del base.exclude["m038_008"]
 
         return base
 

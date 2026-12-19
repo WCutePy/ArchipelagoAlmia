@@ -109,6 +109,11 @@
         "bit_length": null
     },
     {
+        "label": "EVENT_VARS",
+        "address": ["0x0210c0B0"],
+        "bit_length": null
+    },
+    {
         "label": "EVENT_VARS_19",
         "address": ["0x0210C150"],
         "bit_length": null

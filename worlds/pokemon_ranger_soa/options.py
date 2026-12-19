@@ -98,6 +98,7 @@ class QuestClearTarget(Range):
     Ignored otherwise.
     Errors if mission_clear_target does not
     enable access to enough quests.
+    Requires capture_card and partnersanity to be set to sanity
     """
 
     display_name = "Quest clear target"
@@ -856,12 +857,12 @@ class PokemonRSOAOptions(PerGameCommonOptions):
                 )
 
             if (
-                self.capture_card_sanity == CaptureCardSanity.option_vanilla
-                or self.partner_sanity == PartnerSanity.option_vanilla
+                self.capture_card_sanity != CaptureCardSanity.option_sanity
+                or self.partner_sanity != PartnerSanity.option_sanity
             ):
                 errors.append(
                     f"Player {player_name} has quest_clear as one of its goals."
-                    f"This requires capture_card_sanity and partner_sanity to be on."
+                    f"This requires both capture_card_sanity and partner_sanity to be set to sanity."
                 )
 
         if len(errors) != 0:
