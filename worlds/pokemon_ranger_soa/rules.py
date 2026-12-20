@@ -264,7 +264,7 @@ def set_all_rules(world: PokemonRSOA) -> None:
     for i, rule_func in goal_based_rules.items():
         if i <= up_to_mission:
             rule_func(world)
-
+    set_quest_rules(world)
     set_completion_condition(world)
 
 
@@ -2578,6 +2578,9 @@ def set_mission_16_rules(world: PokemonRSOA):
             world.set_rule(get_pokemon_instance(world, "m038_008", i), rule)
     except KeyError:
         ...
+
+
+def set_quest_rules(world: PokemonRSOA): ...
 
 
 def set_completion_condition(world) -> None:
