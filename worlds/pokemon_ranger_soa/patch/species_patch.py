@@ -193,9 +193,9 @@ def patch_random_partners(rom, form_file, prsoa_patch_instance):
         clone_form_to_form_id(rom, form_file, from_form_id, 311 + i)
 
     starly, pach, munchlax, *_ = partners
-    pokemon_to_npc_sprite(rom, data.form_id_to_species[starly].national_id, 111)
+    # pokemon_to_npc_sprite(rom, data.form_id_to_species[starly].national_id, 111)
     # pokemon_to_npc_sprite(rom, data.form_id_to_species[pach].national_id, 112)
-    pokemon_to_npc_sprite(rom, data.form_id_to_species[munchlax].national_id, 113)
+    # pokemon_to_npc_sprite(rom, data.form_id_to_species[munchlax].national_id, 113)
 
 
 def patch(

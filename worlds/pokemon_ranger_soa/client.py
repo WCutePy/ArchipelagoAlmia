@@ -373,9 +373,9 @@ class PokemonRangerSOA(BizHawkClient):
     ) -> Set[int]:
         mission_checked: Set[int] = set()
         last_mission = 0
-        if last_mission_id == 33:
+        if last_mission_id == 0x33:
             mission_checked.add(location_category_to_id(0, LocationCategory.MISSION))
-        elif last_mission_id:
+        elif 0 < last_mission <= 17:
             for i in range(min(last_mission_id + 1, 17)):
                 last_mission = i
                 loc_id = location_category_to_id(i, LocationCategory.MISSION)
